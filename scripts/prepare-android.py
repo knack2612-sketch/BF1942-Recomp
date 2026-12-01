@@ -67,6 +67,89 @@ edit("src/utils/string_utils.cpp", [
      '    float fromString<float>(std::string_view str)\n    {\n        float val = 0.0f;\n        if (!str.empty()) {\n#ifdef __ANDROID__\n            val = std::strtof(std::string(str).c_str(), nullptr);\n#else\n            std::from_chars(str.data(), str.data() + str.size(), val);\n#endif\n        }\n        return val;\n    }'),
 ])
 
+edit("src/platform/input.h", [
+    ('    bool _mouse_captured = false;',
+     '    bool _mouse_captured = false;\n#ifdef __ANDROID__\n    SDL_FingerID _left_touch_id = -1;\n    SDL_FingerID _right_touch_id = -1;\n    glm::vec2 _left_touch_origin{0.0f};\n#endif'),
+])
+
+edit("src/platform/input.cpp", [
+    ('        case SDL_EVENT_MOUSE_MOTION:\n            _mouse_pos = glm::vec2(event.motion.x, event.motion.y);\n            _mouse_delta += glm::vec2(event.motion.xrel, event.motion.yrel);\n            break;\n        default:',
+     r'''        case SDL_EVENT_MOUSE_MOTION:
+            _mouse_pos = glm::vec2(event.motion.x, event.motion.y);
+            _mouse_delta += glm::vec2(event.motion.xrel, event.motion.yrel);
+            break;
+#ifdef __ANDROID__
+        case SDL_EVENT_FINGER_DOWN:
+            if (event.finger.x < 0.48f && _left_touch_id < 0)
+            {
+                _left_touch_id = event.finger.fingerID;
+                _left_touch_origin = glm::vec2(event.finger.x, event.finger.y);
+            }
+            else if (_right_touch_id < 0)
+            {
+                _right_touch_id = event.finger.fingerID;
+            }
+            break;
+        case SDL_EVENT_FINGER_MOTION:
+            if (event.finger.fingerID == _left_touch_id)
+            {
+                const float dx = event.finger.x - _left_touch_origin.x;
+                const float dy = event.finger.y - _left_touch_origin.y;
+                constexpr float deadzone = 0.035f;
+                _keys[Key::W] = dy < -deadzone;
+                _keys[Key::S] = dy > deadzone;
+                _keys[Key::A] = dx < -deadzone;
+                _keys[Key::D] = dx > deadzone;
+            }
+            else if (event.finger.fingerID == _right_touch_id)
+            {
+                int width = 1, height = 1;
+                g_Window->getSize(&width, &height);
+                _mouse_pos = glm::vec2(event.finger.x * width, event.finger.y * height);
+                _mouse_delta += glm::vec2(event.finger.dx * width, event.finger.dy * height);
+            }
+            break;
+        case SDL_EVENT_FINGER_UP:
+            if (event.finger.fingerID == _left_touch_id)
+            {
+                _left_touch_id = -1;
+                _keys[Key::W] = false;
+                _keys[Key::A] = false;
+                _keys[Key::S] = false;
+                _keys[Key::D] = false;
+            }
+            if (event.finger.fingerID == _right_touch_id)
+                _right_touch_id = -1;
+            break;
+#endif
+        default:'''),
+    ('    _mouse_captured = false;',
+     '    _mouse_captured = false;\n#ifdef __ANDROID__\n    _left_touch_id = -1;\n    _right_touch_id = -1;\n#endif'),
+])
+
+edit("src/game/game.cpp", [
+    ('    g_Renderer->setCamera(&_camera);\n\n    LOG_INFO("Game::init: Game initialized!");',
+     r'''    g_Renderer->setCamera(&_camera);
+
+#ifdef __ANDROID__
+    std::string default_level;
+    for (const auto& level : getLevelsList())
+    {
+        if (default_level.empty())
+            default_level = level;
+        if (level == "Wake" || level == "wake")
+        {
+            default_level = level;
+            break;
+        }
+    }
+    if (!default_level.empty() && !loadLevel(default_level))
+        LOG_WARNING("Game::init: Could not auto-load Android preview level '%s'", default_level.c_str());
+#endif
+
+    LOG_INFO("Game::init: Game initialized!");'''),
+])
+
 edit("src/main.cpp", [
     ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
     ('int main(int argc, char* argv[])\n{',
