@@ -68,9 +68,125 @@ edit("src/utils/string_utils.cpp", [
 ])
 
 edit("src/main.cpp", [
-    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL_messagebox.h>\n#endif'),
-    ('        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();',
-     '#ifdef __ANDROID__\n        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp", "Original game files are missing. This test build requires the original game_data/bf1942 and assets folders.", nullptr);\n#else\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n#endif'),
+    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
+    ('int main(int argc, char* argv[])\n{',
+     r'''#ifdef __ANDROID__
+struct AndroidFolderPickState
+{
+    std::mutex mutex;
+    std::string uri;
+    std::atomic<bool> done{false};
+};
+
+void SDLCALL androidFolderPicked(void* userdata, const char* const* filelist, int)
+{
+    auto* state = static_cast<AndroidFolderPickState*>(userdata);
+    if (filelist && filelist[0])
+    {
+        std::lock_guard<std::mutex> lock(state->mutex);
+        state->uri = filelist[0];
+    }
+    state->done.store(true);
+}
+
+bool importGameDataAndroid()
+{
+    if (SDL_Init(SDL_INIT_VIDEO) != 0)
+    {
+        LOG_ERROR("SDL video initialization failed for Android folder picker: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
+        "Battlefield 1942 files",
+        "Choose the extracted Battlefield 1942 folder that contains Mods/bf1942. The app will copy the game data into its private storage.",
+        nullptr);
+
+    AndroidFolderPickState state;
+    SDL_ShowOpenFolderDialog(androidFolderPicked, &state, nullptr, nullptr, false);
+    while (!state.done.load())
+    {
+        SDL_PumpEvents();
+        SDL_Delay(50);
+    }
+
+    std::string selected_uri;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        selected_uri = state.uri;
+    }
+    if (selected_uri.empty())
+        return false;
+
+    JNIEnv* env = reinterpret_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = reinterpret_cast<jobject>(SDL_GetAndroidActivity());
+    if (!env || !activity)
+    {
+        LOG_ERROR("Could not access Android activity for game data import");
+        return false;
+    }
+
+    jclass activity_class = env->GetObjectClass(activity);
+    jmethodID import_method = env->GetMethodID(activity_class, "importGameDataFromUri", "(Ljava/lang/String;)Z");
+    if (!import_method)
+    {
+        LOG_ERROR("Android game data import method was not found");
+        env->DeleteLocalRef(activity_class);
+        env->DeleteLocalRef(activity);
+        return false;
+    }
+
+    jstring uri_string = env->NewStringUTF(selected_uri.c_str());
+    jboolean imported = env->CallBooleanMethod(activity, import_method, uri_string);
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        imported = JNI_FALSE;
+    }
+
+    env->DeleteLocalRef(uri_string);
+    env->DeleteLocalRef(activity_class);
+    env->DeleteLocalRef(activity);
+    return imported == JNI_TRUE;
+}
+#endif
+
+int main(int argc, char* argv[])
+{'''),
+    ('    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR}))\n    {\n        LOG_ERROR("Program initialization failed! Critical resources are missing!");\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n        return 1;\n    }',
+     r'''#ifdef __ANDROID__
+    const char* internal_storage = SDL_GetAndroidInternalStoragePath();
+    if (internal_storage && *internal_storage)
+        fs::current_path(internal_storage);
+
+    if (!fs::exists(ASSETS_DIR))
+    {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp",
+            "The bundled engine assets could not be installed. Please reinstall the app.", nullptr);
+        return 1;
+    }
+
+    if (!fs::exists(GAME_DATA_DIR) && !importGameDataAndroid())
+    {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp",
+            "Game data was not imported. Select the extracted Battlefield 1942 folder containing Mods/bf1942 and try again.", nullptr);
+        return 1;
+    }
+#endif
+
+    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR}))
+    {
+        LOG_ERROR("Program initialization failed! Critical resources are missing!");
+#ifndef __ANDROID__
+        std::cout << "Press ENTER to exit...\\n";
+        std::cin.get();
+#else
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp",
+            "Required game files are still missing. The game cannot start.", nullptr);
+#endif
+        return 1;
+    }'''),
 ])
 
 edit("src/render/renderer.cpp", [
