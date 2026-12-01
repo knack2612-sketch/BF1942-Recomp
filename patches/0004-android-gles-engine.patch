@@ -14,8 +14,16 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +    set_target_properties(of42 PROPERTIES OUTPUT_NAME "main")
 +    target_link_libraries(of42 PUBLIC GLESv3 EGL)
 +endif()
-@@ -79,1 +87,6 @@
+@@ -75,1 +79,6 @@
++if(ANDROID)
++    set(GLAD_PCH_HEADER "vendor/glad/include/glad/gles2.h")
++else()
++    set(GLAD_PCH_HEADER "vendor/glad/include/glad/gl.h")
++endif()
++target_precompile_headers(of42 PRIVATE
++@@ -79,1 +85,1 @@
 -    "vendor/glad/include/glad/gl.h"
++    "${GLAD_PCH_HEADER}"
 +    "\${GLAD_PCH_HEADER}"
 diff --git a/vendor/CMakeLists.txt b/vendor/CMakeLists.txt
 --- a/vendor/CMakeLists.txt
