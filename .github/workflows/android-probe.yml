@@ -90,11 +90,17 @@ jobs:
           git clone --depth 1 https://github.com/libsdl-org/SDL.git sdl-template
           mkdir -p android-package
           cp -a sdl-template/android-project/. android-package/
+          mkdir -p android-package/app/src/main/java/org/libsdl/app
+          cp "$GITHUB_WORKSPACE/android/BF1942Activity.java" android-package/app/src/main/java/org/libsdl/app/BF1942Activity.java
+          mkdir -p android-package/app/src/main/assets/engine_assets
+          cp -a upstream/assets/. android-package/app/src/main/assets/engine_assets/
+          sed -i 's/android:name="SDLActivity"/android:name="BF1942Activity"/' android-package/app/src/main/AndroidManifest.xml
           LIBMAIN="$(find build-android -type f -name 'libmain.so' -print -quit)"
           test -n "$LIBMAIN"
           mkdir -p android-package/app/src/main/jniLibs/arm64-v8a
           cp "$LIBMAIN" android-package/app/src/main/jniLibs/arm64-v8a/libmain.so
           printf "\nandroid.sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'\n" >> android-package/app/build.gradle
+          printf "\ndependencies { implementation 'androidx.documentfile:documentfile:1.0.1' }\n" >> android-package/app/build.gradle
           sed -i 's/0x00020000/0x00030000/' android-package/app/src/main/AndroidManifest.xml
           cd android-package
           chmod +x gradlew
