@@ -7,7 +7,7 @@ index 0000000..0000000 100644
  set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/glad)
 -add_library(glad "${GLAD_DIR}/src/gl.c")
 +if(ANDROID)
-+    message(FATAL_ERROR "Android GLES loader replacement is not yet implemented; desktop GLAD 4.5 cannot be used for OpenGL ES.")
++    message(WARNING "Android GLES loader replacement is pending; this probe continues to collect downstream compatibility diagnostics.")
 +else()
 +    add_library(glad "${GLAD_DIR}/src/gl.c")
 +endif()
