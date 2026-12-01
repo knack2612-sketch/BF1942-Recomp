@@ -1,0 +1,77 @@
+name: Android NDK compatibility probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/android-probe.yml"
+      - "ANDROID_PORTING.md"
+
+permissions:
+  contents: read
+
+jobs:
+  configure-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout porting repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Fetch upstream OpenField42 source
+        run: git clone --depth 1 https://github.com/c0d3m4nc3r/OpenField42.git upstream
+
+      - name: Configure upstream with Android toolchain
+        id: configure
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake -S upstream -B build-android \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release 2>&1 | tee android-configure.log
+
+      - name: Build Android target (diagnostic)
+        id: build
+        if: steps.configure.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake --build build-android --parallel 2 2>&1 | tee android-build.log
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ndk-diagnostic
+          path: |
+            android-configure.log
+            android-build.log
+          if-no-files-found: ignore
+
+      - name: Report probe result
+        if: always()
+        run: |
+          echo "CMake configure: ${{ steps.configure.outcome }}"
+          echo "Native build: ${{ steps.build.outcome }}"
+          if [ "${{ steps.configure.outcome }}" != "success" ] || [ "${{ steps.build.outcome }}" != "success" ]; then
+            echo "This is an initial compatibility probe, not an APK release build."
+            exit 1
+          fi
