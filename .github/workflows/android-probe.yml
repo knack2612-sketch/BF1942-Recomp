@@ -35,6 +35,9 @@ jobs:
       - name: Fetch upstream OpenField42 source
         run: git clone --depth 1 https://github.com/c0d3m4nc3r/OpenField42.git upstream
 
+      - name: Apply portable shader uniform patch
+        run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-portable-shader-uniforms.patch"
+
       - name: Configure upstream with Android toolchain
         id: configure
         continue-on-error: true
