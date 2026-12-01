@@ -1,109 +1,64 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0000000..0000000 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -62,7 +62,11 @@ set(SOURCES
-     \${SRC_DIR}/world/world.cpp
- )
- 
+@@ -65,1 +65,5 @@
 -add_executable(of42 \${SOURCES})
 +if(ANDROID)
 +    add_library(of42 SHARED \${SOURCES})
 +else()
 +    add_executable(of42 \${SOURCES})
 +endif()
- 
- if (MSVC)
-     target_compile_definitions(of42 PRIVATE "_CRT_SECURE_NO_WARNINGS")
-@@ -70,6 +74,14 @@ endif()
- 
- target_include_directories(of42 PRIVATE "\${CMAKE_CURRENT_SOURCE_DIR}/src")
+@@ -72,1 +76,5 @@
  target_link_libraries(of42 PUBLIC SDL3::SDL3-static glad glm librfa soil2 imgui)
 +if(ANDROID)
 +    set_target_properties(of42 PROPERTIES OUTPUT_NAME "main")
 +    target_link_libraries(of42 PUBLIC GLESv3 EGL)
 +endif()
-+
-+if(ANDROID)
-+    set(GLAD_PCH_HEADER "vendor/glad/include/glad/gles2.h")
-+else()
-+    set(GLAD_PCH_HEADER "vendor/glad/include/glad/gl.h")
-+endif()
- 
- target_precompile_headers(of42 PRIVATE
-@@ -79,5 +91,5 @@ target_precompile_headers(of42 PRIVATE
-     <SDL3/SDL.h>
-     <glm/glm.hpp>
-     <glm/gtc/matrix_transform.hpp>
+@@ -79,1 +87,6 @@
 -    "vendor/glad/include/glad/gl.h"
 +    "\${GLAD_PCH_HEADER}"
-     "\${SRC_DIR}/utils/log.h"
- )
 diff --git a/vendor/CMakeLists.txt b/vendor/CMakeLists.txt
-index 0000000..0000000 100644
 --- a/vendor/CMakeLists.txt
 +++ b/vendor/CMakeLists.txt
-@@ -3,8 +3,14 @@ add_subdirectory(\${CMAKE_CURRENT_SOURCE_DIR}/librfa)
- add_subdirectory(\${CMAKE_CURRENT_SOURCE_DIR}/SOIL2)
- 
- set(GLAD_DIR \${CMAKE_CURRENT_SOURCE_DIR}/glad)
+@@ -6,1 +6,5 @@
 -add_library(glad "\${GLAD_DIR}/src/gl.c")
 +if(ANDROID)
 +    add_library(glad "\${GLAD_DIR}/src/gles2.c")
 +else()
 +    add_library(glad "\${GLAD_DIR}/src/gl.c")
 +endif()
- target_include_directories(glad PUBLIC "\${GLAD_DIR}/include")
- 
- set(IMGUI_DIR \${CMAKE_CURRENT_SOURCE_DIR}/imgui)
-@@ -23,6 +29,9 @@ add_library(imgui STATIC \${IMGUI_SOURCES})
- target_include_directories(imgui PUBLIC
-     \${IMGUI_DIR}
-     \${IMGUI_DIR}/backends
- )
+@@ -23,1 +27,4 @@
+ add_library(imgui STATIC \${IMGUI_SOURCES})
 +if(ANDROID)
 +    target_compile_definitions(imgui PRIVATE IMGUI_IMPL_OPENGL_ES3)
 +endif()
- target_link_libraries(imgui PRIVATE SDL3::SDL3-static)
 diff --git a/src/platform/window.cpp b/src/platform/window.cpp
-index 0000000..0000000 100644
 --- a/src/platform/window.cpp
 +++ b/src/platform/window.cpp
-@@ -2,7 +2,11 @@
- #include "core/config.h"
- #include "utils/log.h"
- 
+@@ -5,1 +5,5 @@
+-#include "glad/gl.h"
 +#ifdef __ANDROID__
 +#include "glad/gles2.h"
 +#else
- #include "glad/gl.h"
++#include "glad/gl.h"
 +#endif
- 
- #include <SDL3/SDL_events.h>
- #include <SDL3/SDL_version.h>
-@@ -12,9 +16,15 @@ bool Window::init()
-         return false;
-     }
- 
+@@ -15,3 +19,9 @@
+-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 +#ifdef __ANDROID__
 +    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 +    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 +    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 +#else
-     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 +#endif
-     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-@@ -42,10 +52,17 @@ bool Window::init()
-     }
-     SDL_GL_MakeCurrent(_handle, _gl_context);
- 
+@@ -45,1 +57,3 @@
+-    if (!gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress))
 +#ifdef __ANDROID__
 +    if (!gladLoadGLES2((GLADloadfunc)SDL_GL_GetProcAddress))
 +#else
-     if (!gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress))
++    if (!gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress))
 +#endif
-     {
-         LOG_ERROR("Window::init: Failed to initialize GLAD!");
-         return false;
