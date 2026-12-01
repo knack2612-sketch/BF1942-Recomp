@@ -7,6 +7,9 @@
 #ifndef GL_DYNAMIC_STORAGE_BIT
 #define GL_DYNAMIC_STORAGE_BIT 0
 #endif
+#ifndef GL_TEXTURE_LOD_BIAS
+#define GL_TEXTURE_LOD_BIAS 0x8501
+#endif
 
 namespace AndroidGLCompat {
 inline std::unordered_map<GLuint, GLenum>& textureTargets() { static std::unordered_map<GLuint, GLenum> v; return v; }
@@ -40,7 +43,7 @@ inline void glTextureStorage2D(GLuint texture, GLsizei levels, GLenum internalfo
 inline void glTextureSubImage2D(GLuint texture, GLint level, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void* pixels) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexSubImage2D(target,level,x,y,width,height,format,type,pixels); }
 inline void glTextureSubImage3D(GLuint texture, GLint level, GLint x, GLint y, GLint z, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void* pixels) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); if(target==GL_TEXTURE_CUBE_MAP && depth==1) glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+z,level,x,y,width,height,format,type,pixels); else glTexSubImage3D(target,level,x,y,z,width,height,depth,format,type,pixels); }
 inline void glTextureParameteri(GLuint texture, GLenum pname, GLint param) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexParameteri(target,pname,param); }
-inline void glTextureParameterf(GLuint texture, GLenum pname, GLfloat param) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexParameterf(target,pname,param); }
+inline void glTextureParameterf(GLuint texture, GLenum pname, GLfloat param) { if(pname==GL_TEXTURE_LOD_BIAS) return; GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexParameterf(target,pname,param); }
 inline void glGenerateTextureMipmap(GLuint texture) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glGenerateMipmap(target); }
 inline void glBindTextureUnit(GLuint unit, GLuint texture) { GLenum target=AndroidGLCompat::textureTarget(texture); glActiveTexture(GL_TEXTURE0+unit); glBindTexture(target,texture); }
 inline void glPolygonMode(GLenum, GLenum) {}
