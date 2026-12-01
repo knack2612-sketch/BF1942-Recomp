@@ -29,6 +29,12 @@ This document records the first source-level review of the upstream OpenField42 
 
 `src/main.cpp` uses a conventional `main()` loop and checks resource directories relative to the process working directory. Android packaging must use SDL3's Android application integration, handle pause/resume and surface recreation, and resolve game data from app-accessible storage rather than assuming a desktop working directory.
 
+## First automated check
+
+The workflow `.github/workflows/android-probe.yml` fetches upstream OpenField42 and attempts CMake configuration/build with the Android NDK for `arm64-v8a` (Android API 24). It deliberately uploads logs even when the probe fails. This is a diagnostic step, not yet a distributable APK build.
+
+SDL3's official Android guide describes using its `android-project` template, switching the app target to a shared library named `main`, and wiring CMake into Gradle. We will use that integration when the engine's Android-specific CMake and GLES changes are ready: https://wiki.libsdl.org/SDL3/README-android
+
 ## Planned milestones
 
 1. Establish an Android Gradle/SDL3 packaging project and a reproducible NDK/CMake toolchain build.
