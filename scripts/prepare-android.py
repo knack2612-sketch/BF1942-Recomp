@@ -62,9 +62,9 @@ edit("vendor/SOIL2/CMakeLists.txt", [
 ])
 
 edit("src/utils/string_utils.cpp", [
-    ('#include <charconv>', '#include <charconv>\\n#include <cstdlib>'),
-    ('        if (!str.empty()) {\\n            std::from_chars(str.data(), str.data() + str.size(), val);\\n        }\\n        return val;\\n    }',
-     '        if (!str.empty()) {\\n#ifdef __ANDROID__\\n            val = std::strtof(std::string(str).c_str(), nullptr);\\n#else\\n            std::from_chars(str.data(), str.data() + str.size(), val);\\n#endif\\n        }\\n        return val;\\n    }'),
+    ('#include <charconv>', '#include <charconv>\n#include <cstdlib>'),
+    ('        if (!str.empty()) {\n            std::from_chars(str.data(), str.data() + str.size(), val);\n        }\n        return val;\n    }',
+     '        if (!str.empty()) {\n#ifdef __ANDROID__\n            val = std::strtof(std::string(str).c_str(), nullptr);\n#else\n            std::from_chars(str.data(), str.data() + str.size(), val);\n#endif\n        }\n        return val;\n    }'),
 ])
 
 edit("src/render/renderer.cpp", [
