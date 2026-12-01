@@ -52,6 +52,55 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
+
+    private static final int REQUEST_PICK_GAME_FOLDER = 1942;
+    private volatile Uri pickedGameFolder;
+    private volatile boolean folderPickerFinished;
+    private CountDownLatch folderPickerLatch;
+
+    public boolean pickAndImportGameData() {
+        folderPickerLatch = new CountDownLatch(1);
+        folderPickerFinished = false;
+        runOnUiThread(() -> {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_PICK_GAME_FOLDER);
+        });
+        try {
+            if (!folderPickerLatch.await(5, TimeUnit.MINUTES)) {
+                Log.e(TAG, "Timed out waiting for Android folder picker");
+                return false;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        Uri uri = pickedGameFolder;
+        return uri != null && importGameDataFromUri(uri.toString());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_GAME_FOLDER) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                pickedGameFolder = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(pickedGameFolder,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    Log.w(TAG, "Could not persist folder permission", e);
+                }
+            } else {
+                pickedGameFolder = null;
+            }
+            folderPickerFinished = true;
+            CountDownLatch latch = folderPickerLatch;
+            if (latch != null) latch.countDown();
+        }
+    }
+
     public boolean importGameDataFromUri(String uriString) {
         DocumentFile selected = DocumentFile.fromTreeUri(this, Uri.parse(uriString));
         if (selected == null) {
