@@ -21,7 +21,7 @@ def edit(rel, replacements):
         print(f"Already patched {rel}")
 
 edit("src/render/shader.cpp", [
-    ('#include "glad/gl.h"', '#ifdef __ANDROID__\\n#include "glad/gles2.h"\\n#else\\n#include "glad/gl.h"\\n#endif'),
+    ('#include "glad/gl.h"', '#ifdef __ANDROID__\n#include "glad/gles2.h"\n#else\n#include "glad/gl.h"\n#endif'),
 ])
 
 
