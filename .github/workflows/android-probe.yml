@@ -80,6 +80,35 @@ jobs:
           set -o pipefail
           cmake --build build-android --parallel 2 2>&1 | tee android-build.log
 
+      - name: Build installable Android debug APK
+        id: package
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          git clone --depth 1 https://github.com/libsdl-org/SDL.git sdl-template
+          mkdir -p android-package
+          cp -a sdl-template/android-project/. android-package/
+          LIBMAIN="$(find build-android -type f -name 'libmain.so' -print -quit)"
+          test -n "$LIBMAIN"
+          mkdir -p android-package/app/src/main/jniLibs/arm64-v8a
+          cp "$LIBMAIN" android-package/app/src/main/jniLibs/arm64-v8a/libmain.so
+          printf "\nandroid.sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'\n" >> android-package/app/build.gradle
+          sed -i 's/0x00020000/0x00030000/' android-package/app/src/main/AndroidManifest.xml
+          cd android-package
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug -PEXCLUDE_NATIVE_LIBS=true
+          mkdir -p ../apk-output
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk-output/BF1942-Recomp-debug.apk
+
+      - name: Upload Android APK
+        if: steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bf1942-recomp-android-debug
+          path: apk-output/BF1942-Recomp-debug.apk
+
       - name: Upload diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
