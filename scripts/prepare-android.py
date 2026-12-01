@@ -128,7 +128,7 @@ edit("src/platform/input.cpp", [
 ])
 
 edit("src/main.cpp", [
-    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
+    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL_main.h>\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
     ('int main(int argc, char* argv[])\n{',
      r'''#ifdef __ANDROID__
 struct AndroidFolderPickState
