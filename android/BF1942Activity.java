@@ -19,8 +19,10 @@ public class BF1942Activity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // Install assets before SDLActivity starts the native SDL thread.
+        // Otherwise native main() can race this copy and fail during startup.
         copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
+        super.onCreate(savedInstanceState);
     }
 
     private void copyBundledAssets(String assetPath, File destination) {
