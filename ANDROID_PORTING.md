@@ -1,0 +1,41 @@
+# Android porting notes
+
+This document records the first source-level review of the upstream OpenField42 engine. It is a technical checklist, not a claim that Android support is already implemented.
+
+## Upstream baseline
+
+- Upstream: https://github.com/c0d3m4nc3r/OpenField42
+- Language: C++20
+- Build: CMake 3.27+
+- Window/input: SDL3
+- Rendering: OpenGL through GLAD
+- Required runtime data: `game_data/bf1942` and the engine's assets directory
+
+## Confirmed desktop assumptions to remove
+
+### Window and graphics context
+
+`src/platform/window.cpp` currently requests an OpenGL 3.3 core context (`SDL_GL_CONTEXT_PROFILE_CORE`, major 3, minor 3), creates an `SDL_WINDOW_OPENGL` window, and loads desktop GL through GLAD. Android devices generally expose OpenGL ES, so this path must be replaced with an Android-compatible GLES context and GLES function loader. The renderer and shader sources must then be checked for desktop-only calls and GLSL syntax.
+
+### Shader uniforms
+
+`src/render/shader.cpp` uses `glProgramUniform*` functions. These are not available in the baseline OpenGL ES 3.0 API. The portable approach is to bind the program with `glUseProgram` and update uniforms with `glUniform*` calls, or to provide a correctly gated extension path.
+
+### Input
+
+`src/platform/input.cpp` currently handles keyboard and mouse events and changes relative mouse mode through `SDL_SetWindowRelativeMouseMode`. Android needs touch input for camera movement/look and on-screen controls; relative mouse capture must be optional and guarded for devices without a mouse.
+
+### Application lifecycle
+
+`src/main.cpp` uses a conventional `main()` loop and checks resource directories relative to the process working directory. Android packaging must use SDL3's Android application integration, handle pause/resume and surface recreation, and resolve game data from app-accessible storage rather than assuming a desktop working directory.
+
+## Planned milestones
+
+1. Establish an Android Gradle/SDL3 packaging project and a reproducible NDK/CMake toolchain build.
+2. Make the engine create an Android GLES context and compile shaders for GLES.
+3. Resolve application storage and load game data without bundling proprietary assets.
+4. Add touch controls and verify a real map renders on a device.
+
+## Asset handling
+
+Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textures, sounds, or other proprietary game data to this public repository. Runtime testing must use a separate local copy of the user's legally obtained game data.
