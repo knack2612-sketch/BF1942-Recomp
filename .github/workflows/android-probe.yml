@@ -49,14 +49,8 @@ jobs:
           test -f upstream/vendor/glad/include/glad/gles2.h
           test -f upstream/vendor/glad/src/gles2.c
 
-      - name: Apply portable shader uniform patch
-        run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-portable-shader-uniforms.patch"
-
-      - name: Apply Android GLES dependency patch
-        run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0002-soil2-android-gles.patch"
-
-      - name: Apply Android GLES engine integration patch
-        run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0004-android-gles-engine.patch"
+      - name: Prepare upstream sources for Android GLES
+        run: python3 "$GITHUB_WORKSPACE/scripts/prepare-android.py" upstream
 
       - name: Configure upstream with Android toolchain
         id: configure
