@@ -56,7 +56,10 @@ jobs:
       - name: Prepare upstream sources for Android GLES
         run: python3 "$GITHUB_WORKSPACE/scripts/prepare-android.py" upstream
 
-      - name: Install Android GLES compatibility header\n        run: cp "$GITHUB_WORKSPACE/patches/android_gl_compat.h" upstream/src/platform/android_gl_compat.h\n\n      - name: Configure upstream with Android toolchain
+      - name: Install Android GLES compatibility header
+        run: cp "$GITHUB_WORKSPACE/patches/android_gl_compat.h" upstream/src/platform/android_gl_compat.h
+
+      - name: Configure upstream with Android toolchain
         id: configure
         continue-on-error: true
         shell: bash
