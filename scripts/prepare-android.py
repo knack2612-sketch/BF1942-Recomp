@@ -88,4 +88,21 @@ for path in (root / "src").rglob("*"):
         path.write_text(data, encoding="utf-8")
         print(f"Patched GLAD include: {path.relative_to(root)}")
 
+# Add the Android-only compatibility wrappers after GLAD has been included in the PCH.
+edit("CMakeLists.txt", [
+    ('target_precompile_headers(of42 PRIVATE\\n',
+     'target_precompile_headers(of42 PRIVATE\\n'),
+])
+cmake_data = cmake_path.read_text(encoding="utf-8")
+needle = 'target_precompile_headers(of42 PRIVATE\\n'
+if needle not in cmake_data:
+    raise SystemExit("Could not locate PCH block for Android GLES compatibility header")
+if 'platform/android_gl_compat.h' not in cmake_data:
+    cmake_data = cmake_data.replace(
+        needle,
+        'target_precompile_headers(of42 PRIVATE\\n    $<$<BOOL:${ANDROID}>:${SRC_DIR}/platform/android_gl_compat.h>\\n',
+        1,
+    )
+    cmake_path.write_text(cmake_data, encoding="utf-8")
+
 print("Android source adaptation completed.")
