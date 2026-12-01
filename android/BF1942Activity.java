@@ -1,26 +1,30 @@
 package org.libsdl.app;
 
 import android.app.ProgressDialog;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
-import androidx.documentfile.provider.DocumentFile;
-
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class BF1942Activity extends SDLActivity {
     private static final String TAG = "BF1942Activity";
+    private static final int REQUEST_PICK_GAME_ZIP = 1942;
+    private volatile Uri pickedGameZip;
+    private CountDownLatch pickerLatch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Install assets before SDLActivity starts the native SDL thread.
-        // Otherwise native main() can race this copy and fail during startup.
         copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
         super.onCreate(savedInstanceState);
     }
@@ -44,9 +48,7 @@ public class BF1942Activity extends SDLActivity {
                      FileOutputStream output = new FileOutputStream(destination)) {
                     byte[] buffer = new byte[8192];
                     int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        output.write(buffer, 0, count);
-                    }
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 }
             }
         } catch (IOException e) {
@@ -54,82 +56,64 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
-
-    private static final int REQUEST_PICK_GAME_FOLDER = 1942;
-    private volatile Uri pickedGameFolder;
-    private volatile boolean folderPickerFinished;
-    private CountDownLatch folderPickerLatch;
-
+    // Called from native startup. ZArchiver can provide a selected ZIP through ACTION_GET_CONTENT.
     public boolean pickAndImportGameData() {
-        folderPickerLatch = new CountDownLatch(1);
-        folderPickerFinished = false;
+        pickedGameZip = null;
+        pickerLatch = new CountDownLatch(1);
         runOnUiThread(() -> {
-            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
-            intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            startActivityForResult(intent, REQUEST_PICK_GAME_FOLDER);
+            try {
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.setType("application/zip");
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                Intent chooser = Intent.createChooser(pick, "Выберите ZIP с файлами Battlefield 1942 (через ZArchiver)");
+                startActivityForResult(chooser, REQUEST_PICK_GAME_ZIP);
+            } catch (Exception firstError) {
+                Log.w(TAG, "ZIP MIME picker failed; trying generic file picker", firstError);
+                try {
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.setType("*/*");
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(Intent.createChooser(pick, "Выберите ZIP через ZArchiver"),
+                            REQUEST_PICK_GAME_ZIP);
+                } catch (Exception secondError) {
+                    Log.e(TAG, "No app can handle file selection", secondError);
+                    CountDownLatch latch = pickerLatch;
+                    if (latch != null) latch.countDown();
+                }
+            }
         });
+
         try {
-            if (!folderPickerLatch.await(5, TimeUnit.MINUTES)) {
-                Log.e(TAG, "Timed out waiting for Android folder picker");
+            if (!pickerLatch.await(5, TimeUnit.MINUTES)) {
+                Log.e(TAG, "Timed out waiting for ZIP selection");
                 return false;
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
         }
-        Uri uri = pickedGameFolder;
-        return uri != null && importGameDataFromUri(uri.toString());
+
+        Uri uri = pickedGameZip;
+        return uri != null && importGameDataFromZip(uri);
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_PICK_GAME_FOLDER) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                pickedGameFolder = data.getData();
-                try {
-                    getContentResolver().takePersistableUriPermission(pickedGameFolder,
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } catch (SecurityException e) {
-                    Log.w(TAG, "Could not persist folder permission", e);
-                }
-            } else {
-                pickedGameFolder = null;
-            }
-            folderPickerFinished = true;
-            CountDownLatch latch = folderPickerLatch;
+        if (requestCode == REQUEST_PICK_GAME_ZIP) {
+            if (resultCode == RESULT_OK && data != null) pickedGameZip = data.getData();
+            else pickedGameZip = null;
+            CountDownLatch latch = pickerLatch;
             if (latch != null) latch.countDown();
         }
     }
 
-    public boolean importGameDataFromUri(String uriString) {
-        DocumentFile selected = DocumentFile.fromTreeUri(this, Uri.parse(uriString));
-        if (selected == null) {
-            return false;
-        }
-
-        DocumentFile gameFolder = null;
-        if ("bf1942".equalsIgnoreCase(selected.getName())) {
-            gameFolder = selected;
-        } else {
-            DocumentFile mods = selected.findFile("Mods");
-            if (mods != null) {
-                gameFolder = mods.findFile("bf1942");
-            }
-            if (gameFolder == null) {
-                gameFolder = selected.findFile("bf1942");
-            }
-        }
-
-        if (gameFolder == null || !gameFolder.isDirectory()) {
-            Log.e(TAG, "Selected folder does not contain Mods/bf1942");
-            return false;
-        }
-
-        File destination = new File(getFilesDir(), "game_data/bf1942");
+    private boolean importGameDataFromZip(Uri zipUri) {
+        File base = getFilesDir();
+        File staging = new File(base, "bf1942_import_tmp");
+        File destination = new File(base, "game_data/bf1942");
         ProgressDialog progress = new ProgressDialog(this);
-        progress.setMessage("Copying Battlefield 1942 files to the app...");
+        progress.setMessage("Распаковка файлов Battlefield 1942...");
         progress.setIndeterminate(true);
         progress.setCancelable(false);
 
@@ -144,72 +128,112 @@ public class BF1942Activity extends SDLActivity {
             Thread.currentThread().interrupt();
         }
 
-        boolean copied = false;
         try {
+            deleteRecursively(staging);
+            if (!staging.mkdirs() && !staging.isDirectory()) {
+                throw new IOException("Cannot create temporary import directory");
+            }
+            extractZipSafely(zipUri, staging);
+
+            File gameFolder = findGameFolder(staging);
+            if (gameFolder == null) {
+                throw new IOException("ZIP does not contain Archives/standardMesh.rfa");
+            }
+
             deleteRecursively(destination);
-            copied = copyDocumentTree(gameFolder, destination);
+            File parent = destination.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                throw new IOException("Cannot create " + parent);
+            }
+            copyDirectory(gameFolder, destination);
+            deleteRecursively(staging);
+
+            boolean valid = new File(destination, "Archives/standardMesh.rfa").isFile();
+            Log.i(TAG, "Game data import " + (valid ? "completed" : "failed"));
+            return valid;
         } catch (Exception e) {
-            Log.e(TAG, "Game data import failed", e);
+            Log.e(TAG, "Game data ZIP import failed", e);
+            deleteRecursively(staging);
+            return false;
         } finally {
             runOnUiThread(() -> {
-                if (progress.isShowing()) {
-                    progress.dismiss();
-                }
+                if (progress.isShowing()) progress.dismiss();
             });
         }
-
-        return copied && new File(destination, "Archives/standardMesh.rfa").isFile();
     }
 
-    private boolean copyDocumentTree(DocumentFile source, File destination) throws IOException {
-        if (source.isDirectory()) {
-            if (!destination.exists() && !destination.mkdirs()) {
-                throw new IOException("Cannot create " + destination);
-            }
-            for (DocumentFile child : source.listFiles()) {
-                File childDestination = new File(destination, child.getName() == null ? "unnamed" : child.getName());
-                if (!copyDocumentTree(child, childDestination)) {
-                    return false;
+    private void extractZipSafely(Uri zipUri, File root) throws IOException {
+        String rootPath = root.getCanonicalPath() + File.separator;
+        try (InputStream raw = getContentResolver().openInputStream(zipUri)) {
+            if (raw == null) throw new IOException("Cannot open selected ZIP");
+            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw))) {
+                ZipEntry entry;
+                byte[] buffer = new byte[64 * 1024];
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName().replace('\\\\', '/');
+                    if (name.startsWith("/") || name.contains("../")) {
+                        throw new IOException("Unsafe ZIP entry: " + name);
+                    }
+                    File out = new File(root, name);
+                    String outPath = out.getCanonicalPath();
+                    if (!outPath.startsWith(rootPath)) throw new IOException("Unsafe ZIP entry: " + name);
+                    if (entry.isDirectory()) {
+                        if (!out.mkdirs() && !out.isDirectory()) throw new IOException("Cannot create " + out);
+                    } else {
+                        File parent = out.getParentFile();
+                        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                            throw new IOException("Cannot create " + parent);
+                        }
+                        try (FileOutputStream stream = new FileOutputStream(out)) {
+                            int count;
+                            while ((count = zip.read(buffer)) != -1) stream.write(buffer, 0, count);
+                        }
+                    }
+                    zip.closeEntry();
                 }
             }
-            return true;
         }
+    }
 
-        if (!source.isFile()) {
-            return false;
-        }
-        File parent = destination.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw new IOException("Cannot create " + parent);
-        }
-        try (InputStream input = getContentResolver().openInputStream(source.getUri());
-             FileOutputStream output = new FileOutputStream(destination)) {
-            if (input == null) {
-                throw new IOException("Cannot open " + source.getUri());
-            }
-            byte[] buffer = new byte[1024 * 1024];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                output.write(buffer, 0, count);
+    private File findGameFolder(File directory) {
+        File marker = new File(directory, "Archives/standardMesh.rfa");
+        if (marker.isFile()) return directory;
+        File[] children = directory.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (child.isDirectory()) {
+                    File found = findGameFolder(child);
+                    if (found != null) return found;
+                }
             }
         }
-        return true;
+        return null;
+    }
+
+    private void copyDirectory(File source, File destination) throws IOException {
+        if (!destination.exists() && !destination.mkdirs()) throw new IOException("Cannot create " + destination);
+        File[] children = source.listFiles();
+        if (children == null) throw new IOException("Cannot read " + source);
+        for (File child : children) {
+            File target = new File(destination, child.getName());
+            if (child.isDirectory()) copyDirectory(child, target);
+            else {
+                try (InputStream input = new java.io.FileInputStream(child);
+                     FileOutputStream output = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                }
+            }
+        }
     }
 
     private void deleteRecursively(File file) {
-        if (!file.exists()) {
-            return;
-        }
+        if (!file.exists()) return;
         if (file.isDirectory()) {
             File[] children = file.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    deleteRecursively(child);
-                }
-            }
+            if (children != null) for (File child : children) deleteRecursively(child);
         }
-        if (!file.delete()) {
-            Log.w(TAG, "Could not delete old import file: " + file);
-        }
+        if (!file.delete()) Log.w(TAG, "Could not delete old import file: " + file);
     }
 }
