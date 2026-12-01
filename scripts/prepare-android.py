@@ -101,7 +101,7 @@ if needle not in cmake_data:
 if 'platform/android_gl_compat.h' not in cmake_data:
     cmake_data = cmake_data.replace(
         needle,
-        'target_precompile_headers(of42 PRIVATE\n    $<$<BOOL:${ANDROID}>:${SRC_DIR}/platform/android_gl_compat.h>\n',
+        'target_precompile_headers(of42 PRIVATE\n    $<$<BOOL:${ANDROID}>:${CMAKE_CURRENT_SOURCE_DIR}/src/platform/android_gl_compat.h>\n',
         1,
     )
     cmake_path.write_text(cmake_data, encoding="utf-8")
