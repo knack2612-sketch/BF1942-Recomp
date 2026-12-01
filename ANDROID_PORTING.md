@@ -56,3 +56,10 @@ Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textur
 4. Keep the app open while it copies the game data into its private storage.
 
 The APK does not contain Battlefield 1942 proprietary assets. The folder import is intended to keep those assets out of the public GitHub repository and out of the APK itself.
+
+## Android preview controls
+
+- The Android input layer maps a drag on the left half of the screen to the WASD free-camera movement keys.
+- A drag on the right half of the screen changes camera direction.
+- The upstream engine currently starts with its default `Market_Garden` map. This is a map-viewer milestone, not a complete Battlefield 1942 match: player movement, weapons, bots, vehicles, networking, and full touch UI are not implemented.
+- The touch mapping has passed Android compilation and APK packaging, but still needs a real-device runtime test.
