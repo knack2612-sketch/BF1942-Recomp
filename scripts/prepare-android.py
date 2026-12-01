@@ -61,6 +61,12 @@ edit("vendor/SOIL2/CMakeLists.txt", [
      'if(ANDROID)\n    target_compile_definitions(soil2 PRIVATE SOIL_GLES2)\n    target_link_libraries(soil2 PRIVATE GLESv2 EGL)\nelse()\n    target_link_libraries(soil2 PRIVATE OpenGL::GL)\nendif()'),
 ])
 
+edit("src/utils/string_utils.cpp", [
+    ('#include <charconv>', '#include <charconv>\\n#include <cstdlib>'),
+    ('        if (!str.empty()) {\\n            std::from_chars(str.data(), str.data() + str.size(), val);\\n        }\\n        return val;\\n    }',
+     '        if (!str.empty()) {\\n#ifdef __ANDROID__\\n            val = std::strtof(std::string(str).c_str(), nullptr);\\n#else\\n            std::from_chars(str.data(), str.data() + str.size(), val);\\n#endif\\n        }\\n        return val;\\n    }'),
+])
+
 edit("src/render/renderer.cpp", [
     ('glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);',
      '#ifndef __ANDROID__\n    glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);\n#endif'),
