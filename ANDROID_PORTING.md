@@ -13,16 +13,18 @@ This document records the source-level adaptation of OpenField42 for Android. It
 
 ## Android changes prepared in this repository
 
-The diagnostic workflow generates GLAD2's GLES 3.0 loader directly into the cloned upstream tree at `vendor/glad`, then applies the Android integration patch. GLAD2's CMake integration defines the GLES loader outputs as `include/glad/gles2.h` and `src/gles2.c`. See the [GLAD2 CMake integration source](https://github.com/Dav1dde/glad/blob/glad2/cmake/GladConfig.cmake).
+The diagnostic workflow generates GLAD2's GLES 3.0 loader directly into the cloned upstream tree at `vendor/glad`, then applies the Android integration script. GLAD2's generated GLES files are `include/glad/gles2.h` and `src/gles2.c`.
 
-The Android integration patch currently:
+The workflow intentionally does not enable GLAD's separate internal loader: SDL provides `SDL_GL_GetProcAddress`, which is passed directly to `gladLoadGLES2`. This avoids pulling in GLAD's separate EGL loader/header dependency.
+
+The Android integration script currently:
 - switches the engine target from an executable to a shared library named `main` when `ANDROID` is true;
 - compiles the generated GLES loader instead of desktop GLAD;
 - selects an OpenGL ES 3.0 SDL context and loads GLES entry points;
 - selects the GLES header in the engine precompiled header;
 - sets Dear ImGui's OpenGL ES 3 backend define.
 
-The existing portable shader-uniform patch replaces `glProgramUniform*` with the GLES-compatible bind-and-`glUniform*` pattern. The SOIL2 patch selects its GLES dependency path.
+The shader adaptation replaces `glProgramUniform*` with the GLES-compatible bind-and-`glUniform*` pattern. The SOIL2 adaptation selects its GLES dependency path.
 
 ## Important remaining work
 
