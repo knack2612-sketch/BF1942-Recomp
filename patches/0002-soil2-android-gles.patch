@@ -1,0 +1,25 @@
+diff --git a/vendor/SOIL2/CMakeLists.txt b/vendor/SOIL2/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/vendor/SOIL2/CMakeLists.txt
++++ b/vendor/SOIL2/CMakeLists.txt
+@@ -3,7 +3,9 @@ project(soil2 LANGUAGES CXX C VERSION 1.0.0)
+ 
+ option(SOIL2_BUILD_TESTS "Build tests")
+ 
+-find_package(OpenGL REQUIRED)
++if(NOT ANDROID)
++    find_package(OpenGL REQUIRED)
++endif()
+@@ -47,7 +49,11 @@ target_include_directories(soil2 PUBLIC
+     $<INSTALL_INTERFACE:include>
+ )
+ 
+-target_link_libraries(soil2 PRIVATE OpenGL::GL)
++if(ANDROID)
++    target_compile_definitions(soil2 PRIVATE SOIL_GLES2)
++    target_link_libraries(soil2 PRIVATE GLESv2 EGL)
++else()
++    target_link_libraries(soil2 PRIVATE OpenGL::GL)
++endif()
+ 
+ if(SOIL2_BUILD_TESTS)
