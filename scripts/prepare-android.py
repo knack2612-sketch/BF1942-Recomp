@@ -43,6 +43,17 @@ edit("CMakeLists.txt", [
     ('"vendor/glad/include/glad/gl.h"', '"${GLAD_PCH_HEADER}"'),
 ])
 
+# The upstream GLAD desktop header is part of the PCH list. The earlier
+# insertion of GLAD_PCH_HEADER can otherwise match its own fallback first;
+# force the Android-only checkout's PCH to use the generated GLES header.
+cmake_path = root / "CMakeLists.txt"
+cmake_data = cmake_path.read_text(encoding="utf-8")
+cmake_data = cmake_data.replace(
+    '"vendor/glad/include/glad/gl.h"',
+    '"vendor/glad/include/glad/gles2.h"',
+)
+cmake_path.write_text(cmake_data, encoding="utf-8")
+
 edit("vendor/CMakeLists.txt", [
     ('add_library(glad "${GLAD_DIR}/src/gl.c")',
      'if(ANDROID)\n    add_library(glad "${GLAD_DIR}/src/gles2.c")\nelse()\n    add_library(glad "${GLAD_DIR}/src/gl.c")\nendif()'),
