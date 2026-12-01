@@ -1,0 +1,23 @@
+diff --git a/vendor/CMakeLists.txt b/vendor/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/vendor/CMakeLists.txt
++++ b/vendor/CMakeLists.txt
+@@ -3,6 +3,11 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/SOIL2)
+ 
+ set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/glad)
+-add_library(glad "${GLAD_DIR}/src/gl.c")
++if(ANDROID)
++    message(FATAL_ERROR "Android GLES loader replacement is not yet implemented; desktop GLAD 4.5 cannot be used for OpenGL ES.")
++else()
++    add_library(glad "${GLAD_DIR}/src/gl.c")
++endif()
+ target_include_directories(glad PUBLIC "${GLAD_DIR}/include")
+@@ -19,6 +24,10 @@ add_library(imgui STATIC ${IMGUI_SOURCES})
+ target_include_directories(imgui PUBLIC
+     ${IMGUI_DIR}
+     ${IMGUI_DIR}/backends
+ )
++if(ANDROID)
++    target_compile_definitions(imgui PRIVATE IMGUI_IMPL_OPENGL_ES3)
++endif()
+ target_link_libraries(imgui PRIVATE SDL3::SDL3-static)
