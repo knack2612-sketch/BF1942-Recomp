@@ -1,0 +1,33 @@
+diff --git a/src/render/shader.cpp b/src/render/shader.cpp
+index 0000000..0000000 100644
+--- a/src/render/shader.cpp
++++ b/src/render/shader.cpp
+@@ -19,20 +19,21 @@ void Shader::use()
+ #define IMPLEMENT_SET_UNIFORM(METHOD_NAME, TYPE, FUNC, ...) \
+ void Shader::METHOD_NAME(const char* name, TYPE value)       \
+ {                                                            \
++    use();                                                   \
+     int location = getUniformLocation(name);                 \
+     if (location != -1)                                      \
+     {                                                        \
+-        FUNC(_id, location, __VA_ARGS__);                    \
++        FUNC(location, __VA_ARGS__);                         \
+     }                                                        \
+ }
+ 
+-IMPLEMENT_SET_UNIFORM(setInt, int, glProgramUniform1i, value)
+-IMPLEMENT_SET_UNIFORM(setFloat, float, glProgramUniform1f, value)
+-IMPLEMENT_SET_UNIFORM(setBool, bool, glProgramUniform1i, static_cast<int>(value))
+-IMPLEMENT_SET_UNIFORM(setVec2, const glm::vec2&, glProgramUniform2fv, 1, glm::value_ptr(value))
+-IMPLEMENT_SET_UNIFORM(setVec3, const glm::vec3&, glProgramUniform3fv, 1, glm::value_ptr(value))
+-IMPLEMENT_SET_UNIFORM(setVec4, const glm::vec4&, glProgramUniform4fv, 1, glm::value_ptr(value))
+-IMPLEMENT_SET_UNIFORM(setMat3, const glm::mat3&, glProgramUniformMatrix3fv, 1, GL_FALSE, glm::value_ptr(value))
+-IMPLEMENT_SET_UNIFORM(setMat4, const glm::mat4&, glProgramUniformMatrix4fv, 1, GL_FALSE, glm::value_ptr(value))
++IMPLEMENT_SET_UNIFORM(setInt, int, glUniform1i, value)
++IMPLEMENT_SET_UNIFORM(setFloat, float, glUniform1f, value)
++IMPLEMENT_SET_UNIFORM(setBool, bool, glUniform1i, static_cast<int>(value))
++IMPLEMENT_SET_UNIFORM(setVec2, const glm::vec2&, glUniform2fv, 1, glm::value_ptr(value))
++IMPLEMENT_SET_UNIFORM(setVec3, const glm::vec3&, glUniform3fv, 1, glm::value_ptr(value))
++IMPLEMENT_SET_UNIFORM(setVec4, const glm::vec4&, glUniform4fv, 1, glm::value_ptr(value))
++IMPLEMENT_SET_UNIFORM(setMat3, const glm::mat3&, glUniformMatrix3fv, 1, GL_FALSE, glm::value_ptr(value))
++IMPLEMENT_SET_UNIFORM(setMat4, const glm::mat4&, glUniformMatrix4fv, 1, GL_FALSE, glm::value_ptr(value))
