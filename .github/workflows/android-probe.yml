@@ -101,6 +101,7 @@ jobs:
           cp "$LIBMAIN" android-package/app/src/main/jniLibs/arm64-v8a/libmain.so
           printf "\nandroid.sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'\n" >> android-package/app/build.gradle
           printf "\ndependencies { implementation 'androidx.documentfile:documentfile:1.0.1' }\n" >> android-package/app/build.gradle
+          printf "\nandroid.useAndroidX=true\n" >> android-package/gradle.properties
           sed -i 's/0x00020000/0x00030000/' android-package/app/src/main/AndroidManifest.xml
           cd android-package
           chmod +x gradlew
