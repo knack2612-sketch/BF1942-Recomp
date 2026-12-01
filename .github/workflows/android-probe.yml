@@ -8,6 +8,7 @@ on:
       - "ANDROID_PORTING.md"
       - "patches/**"
       - "scripts/**"
+      - "android/**"
 
 permissions:
   contents: read
