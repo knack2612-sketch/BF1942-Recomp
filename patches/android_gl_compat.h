@@ -37,7 +37,7 @@ inline void glGenerateTextureMipmap(GLuint texture) { GLenum target=AndroidGLCom
 inline void glBindTextureUnit(GLuint unit, GLuint texture) { GLenum target=AndroidGLCompat::textureTarget(texture); glActiveTexture(GL_TEXTURE0+unit); glBindTexture(target,texture); }
 inline void glPolygonMode(GLenum, GLenum) {}
 inline void glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void* indices, GLint basevertex) {
-    if (basevertex != 0) {
+    {
         GLint current_vao = 0;
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &current_vao);
         GLuint vao = static_cast<GLuint>(current_vao);
