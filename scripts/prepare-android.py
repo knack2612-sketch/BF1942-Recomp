@@ -21,17 +21,10 @@ def edit(rel, replacements):
         print(f"Already patched {rel}")
 
 edit("src/render/shader.cpp", [
-    ('#include "glad/gl.h"', '#ifdef __ANDROID__\n#include "glad/gles2.h"\n#else\n#include "glad/gl.h"\n#endif'),
-    ('    int location = getUniformLocation(name);', '    use();\n    int location = getUniformLocation(name);'),
-    ('FUNC(_id, location, __VA_ARGS__);', 'FUNC(location, __VA_ARGS__);'),
-    ('glProgramUniform1i', 'glUniform1i'),
-    ('glProgramUniform1f', 'glUniform1f'),
-    ('glProgramUniform2fv', 'glUniform2fv'),
-    ('glProgramUniform3fv', 'glUniform3fv'),
-    ('glProgramUniform4fv', 'glUniform4fv'),
-    ('glProgramUniformMatrix3fv', 'glUniformMatrix3fv'),
-    ('glProgramUniformMatrix4fv', 'glUniformMatrix4fv'),
+    ('#include "glad/gl.h"', '#ifdef __ANDROID__\\n#include "glad/gles2.h"\\n#else\\n#include "glad/gl.h"\\n#endif'),
 ])
+
+
 
 edit("CMakeLists.txt", [
     ('add_executable(of42 ${SOURCES})',
