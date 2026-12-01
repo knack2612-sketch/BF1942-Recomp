@@ -44,7 +44,7 @@ jobs:
           find upstream/vendor/glad -maxdepth 3 -type f -print
           echo "Generated loader declarations:"
           grep -R -n "gladLoad\|typedef.*GLADload" upstream/vendor/glad/include/glad || true
-          test -f generated-glad/include/glad/gles2.h
+          test -f upstream/vendor/glad/include/glad/gles2.h
           test -f upstream/vendor/glad/src/gles2.c
 
       - name: Apply portable shader uniform patch
