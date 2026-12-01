@@ -67,6 +67,12 @@ edit("src/utils/string_utils.cpp", [
      '    float fromString<float>(std::string_view str)\n    {\n        float val = 0.0f;\n        if (!str.empty()) {\n#ifdef __ANDROID__\n            val = std::strtof(std::string(str).c_str(), nullptr);\n#else\n            std::from_chars(str.data(), str.data() + str.size(), val);\n#endif\n        }\n        return val;\n    }'),
 ])
 
+edit("src/main.cpp", [
+    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL_messagebox.h>\n#endif'),
+    ('        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();',
+     '#ifdef __ANDROID__\n        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp", "Original game files are missing. This test build requires the original game_data/bf1942 and assets folders.", nullptr);\n#else\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n#endif'),
+])
+
 edit("src/render/renderer.cpp", [
     ('glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);',
      '#ifndef __ANDROID__\n    glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);\n#endif'),
