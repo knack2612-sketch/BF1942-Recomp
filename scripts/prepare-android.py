@@ -22,8 +22,8 @@ def edit(rel, replacements):
 
 edit("src/render/shader.cpp", [
     ('#include "glad/gl.h"', '#ifdef __ANDROID__\n#include "glad/gles2.h"\n#else\n#include "glad/gl.h"\n#endif'),
-    ('    int location = getUniformLocation(name);                 \\\n    if (location != -1)                                      \\\n    {                                                        \\\n        FUNC(_id, location, __VA_ARGS__);                    \\\n',
-     '    use();                                                   \\\n    int location = getUniformLocation(name);                 \\\n    if (location != -1)                                      \\\n    {                                                        \\\n        FUNC(location, __VA_ARGS__);                         \\\n'),
+    ('    int location = getUniformLocation(name);', '    use();\n    int location = getUniformLocation(name);'),
+    ('FUNC(_id, location, __VA_ARGS__);', 'FUNC(location, __VA_ARGS__);'),
     ('glProgramUniform1i', 'glUniform1i'),
     ('glProgramUniform1f', 'glUniform1f'),
     ('glProgramUniform2fv', 'glUniform2fv'),
