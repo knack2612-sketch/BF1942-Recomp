@@ -29,7 +29,7 @@ jobs:
       - name: Set up Android NDK
         uses: nttld/setup-ndk@v1
         with:
-          ndk-version: r27c
+          ndk-version: r28c
           add-to-path: false
 
       - name: Fetch upstream OpenField42 source
@@ -37,6 +37,9 @@ jobs:
 
       - name: Apply portable shader uniform patch
         run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-portable-shader-uniforms.patch"
+
+      - name: Apply Android GLES dependency patch
+        run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0002-soil2-android-gles.patch"
 
       - name: Configure upstream with Android toolchain
         id: configure
