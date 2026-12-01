@@ -36,6 +36,15 @@ jobs:
       - name: Fetch upstream OpenField42 source
         run: git clone --depth 1 https://github.com/c0d3m4nc3r/OpenField42.git upstream
 
+      - name: Generate OpenGL ES 2.0/3.x loader with GLAD2
+        run: |
+          python3 -m pip install --user "glad2==2.0.8"
+          "$HOME/.local/bin/glad" --quiet --api="gles2" --out-path=generated-glad c --loader
+          echo "Generated GLAD files:"
+          find generated-glad -maxdepth 3 -type f -print
+          echo "Generated loader declarations:"
+          grep -R -n "gladLoad\|typedef.*GLADload" generated-glad/include/glad || true
+
       - name: Apply portable shader uniform patch
         run: git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-portable-shader-uniforms.patch"
 
@@ -71,6 +80,7 @@ jobs:
           path: |
             android-configure.log
             android-build.log
+            generated-glad/**
           if-no-files-found: ignore
 
       - name: Report probe result
