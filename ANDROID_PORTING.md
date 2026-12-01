@@ -31,7 +31,7 @@ This document records the first source-level review of the upstream OpenField42 
 
 ## First automated check
 
-The workflow `.github/workflows/android-probe.yml` fetches upstream OpenField42 and attempts CMake configuration/build with the Android NDK for `arm64-v8a` (Android API 24). It deliberately uploads logs even when the probe fails. It applies the portable uniform and SOIL2 dependency patches; it does not apply the experimental vendor diagnostics patch, because that patch is not yet a complete GLES loader replacement. This is a diagnostic step, not yet a distributable APK build.
+The workflow `.github/workflows/android-probe.yml` fetches upstream OpenField42, generates a GLAD2 OpenGL ES loader, and attempts CMake configuration/build with the Android NDK for `arm64-v8a` (Android API 24). The generated loader files and build logs are uploaded as artifacts so the exact generated header/source names and loader API can be verified before wiring them into the engine. The workflow applies the portable uniform and SOIL2 dependency patches; it does not apply the experimental vendor diagnostics patch, because that patch is not yet a complete GLES loader replacement. This is a diagnostic step, not yet a distributable APK build.
 
 SDL3's official Android guide describes copying its `android-project` template, wiring Gradle to the top-level CMake project, and changing the app target to a shared library named `main`. The current upstream target is still `add_executable(of42 ...)`, so a Gradle/APK wrapper alone is not sufficient; the engine CMake target and Android lifecycle/resource paths must also be adapted. See https://wiki.libsdl.org/SDL3/README-android.
 
