@@ -18,6 +18,13 @@ inline std::unordered_map<GLuint, GLintptr>& vaoOffsets() { static std::unordere
 inline GLenum textureTarget(GLuint id) { auto& m=textureTargets(); auto i=m.find(id); return i==m.end()?GL_TEXTURE_2D:i->second; }
 }
 
+inline void glProgramUniform1i(GLuint program, GLint location, GLint v) { glUseProgram(program); glUniform1i(location,v); }
+inline void glProgramUniform1f(GLuint program, GLint location, GLfloat v) { glUseProgram(program); glUniform1f(location,v); }
+inline void glProgramUniform2fv(GLuint program, GLint location, GLsizei count, const GLfloat* v) { glUseProgram(program); glUniform2fv(location,count,v); }
+inline void glProgramUniform3fv(GLuint program, GLint location, GLsizei count, const GLfloat* v) { glUseProgram(program); glUniform3fv(location,count,v); }
+inline void glProgramUniform4fv(GLuint program, GLint location, GLsizei count, const GLfloat* v) { glUseProgram(program); glUniform4fv(location,count,v); }
+inline void glProgramUniformMatrix3fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat* v) { glUseProgram(program); glUniformMatrix3fv(location,count,transpose,v); }
+inline void glProgramUniformMatrix4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat* v) { glUseProgram(program); glUniformMatrix4fv(location,count,transpose,v); }
 inline void glCreateVertexArrays(GLsizei n, GLuint* arrays) { glGenVertexArrays(n, arrays); }
 inline void glCreateBuffers(GLsizei n, GLuint* buffers) { glGenBuffers(n, buffers); }
 inline void glNamedBufferData(GLuint buffer, GLsizeiptr size, const void* data, GLenum usage) { glBindBuffer(GL_ARRAY_BUFFER, buffer); glBufferData(GL_ARRAY_BUFFER, size, data, usage); }
