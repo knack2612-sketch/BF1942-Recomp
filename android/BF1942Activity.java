@@ -19,8 +19,8 @@ public class BF1942Activity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
         super.onCreate(savedInstanceState);
+        copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
     }
 
     private void copyBundledAssets(String assetPath, File destination) {
