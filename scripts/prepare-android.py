@@ -131,81 +131,33 @@ edit("src/main.cpp", [
     ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL_main.h>\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
     ('int main(int argc, char* argv[])\n{',
      r'''#ifdef __ANDROID__
-struct AndroidFolderPickState
-{
-    std::mutex mutex;
-    std::string uri;
-    std::atomic<bool> done{false};
-};
-
-void SDLCALL androidFolderPicked(void* userdata, const char* const* filelist, int)
-{
-    auto* state = static_cast<AndroidFolderPickState*>(userdata);
-    if (filelist && filelist[0])
-    {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        state->uri = filelist[0];
-    }
-    state->done.store(true);
-}
-
 bool importGameDataAndroid()
 {
-    if (SDL_Init(SDL_INIT_VIDEO) != 0)
-    {
-        LOG_ERROR("SDL video initialization failed for Android folder picker: %s", SDL_GetError());
-        return false;
-    }
-
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
-        "Battlefield 1942 files",
-        "Choose the extracted Battlefield 1942 folder that contains Mods/bf1942. The app will copy the game data into its private storage.",
-        nullptr);
-
-    AndroidFolderPickState state;
-    SDL_ShowOpenFolderDialog(androidFolderPicked, &state, nullptr, nullptr, false);
-    while (!state.done.load())
-    {
-        SDL_PumpEvents();
-        SDL_Delay(50);
-    }
-
-    std::string selected_uri;
-    {
-        std::lock_guard<std::mutex> lock(state.mutex);
-        selected_uri = state.uri;
-    }
-    if (selected_uri.empty())
-        return false;
-
     JNIEnv* env = reinterpret_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     jobject activity = reinterpret_cast<jobject>(SDL_GetAndroidActivity());
     if (!env || !activity)
     {
-        LOG_ERROR("Could not access Android activity for game data import");
+        LOG_ERROR("Could not access Android activity for game data picker");
         return false;
     }
 
     jclass activity_class = env->GetObjectClass(activity);
-    jmethodID import_method = env->GetMethodID(activity_class, "importGameDataFromUri", "(Ljava/lang/String;)Z");
-    if (!import_method)
+    jmethodID pick_method = env->GetMethodID(activity_class, "pickAndImportGameData", "()Z");
+    if (!pick_method)
     {
-        LOG_ERROR("Android game data import method was not found");
+        LOG_ERROR("Android folder picker method was not found");
         env->DeleteLocalRef(activity_class);
         env->DeleteLocalRef(activity);
         return false;
     }
 
-    jstring uri_string = env->NewStringUTF(selected_uri.c_str());
-    jboolean imported = env->CallBooleanMethod(activity, import_method, uri_string);
+    jboolean imported = env->CallBooleanMethod(activity, pick_method);
     if (env->ExceptionCheck())
     {
         env->ExceptionDescribe();
         env->ExceptionClear();
         imported = JNI_FALSE;
     }
-
-    env->DeleteLocalRef(uri_string);
     env->DeleteLocalRef(activity_class);
     env->DeleteLocalRef(activity);
     return imported == JNI_TRUE;
