@@ -7,6 +7,7 @@ on:
       - ".github/workflows/android-probe.yml"
       - "ANDROID_PORTING.md"
       - "patches/**"
+      - "scripts/**"
 
 permissions:
   contents: read
@@ -46,6 +47,7 @@ jobs:
           find upstream/vendor/glad -maxdepth 3 -type f -print
           echo "Generated loader declarations:"
           grep -R -n "gladLoad\|typedef.*GLADload" upstream/vendor/glad/include/glad || true
+          grep -q "gladLoadGLES2" upstream/vendor/glad/include/glad/gles2.h
           test -f upstream/vendor/glad/include/glad/gles2.h
           test -f upstream/vendor/glad/src/gles2.c
 
