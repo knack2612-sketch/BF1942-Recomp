@@ -239,4 +239,4 @@ if 'platform/android_gl_compat.h' not in cmake_data:
     )
     cmake_path.write_text(cmake_data, encoding="utf-8")
 
-print("Android source adaptation completed.")
+print("Android source adaptation completed with native Android folder selection.")
