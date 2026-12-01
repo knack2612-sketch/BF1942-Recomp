@@ -1,5 +1,6 @@
 #pragma once
 #ifdef __ANDROID__
+#include "glad/gles2.h"
 #include <unordered_map>
 #include <cstddef>
 #include <cstdint>
