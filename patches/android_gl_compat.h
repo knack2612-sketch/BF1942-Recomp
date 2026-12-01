@@ -1,0 +1,34 @@
+#pragma once
+#ifdef __ANDROID__
+#include <unordered_map>
+#include <cstddef>
+#include <cstdint>
+
+namespace AndroidGLCompat {
+inline std::unordered_map<GLuint, GLenum>& textureTargets() { static std::unordered_map<GLuint, GLenum> v; return v; }
+inline std::unordered_map<GLuint, GLuint>& vaoBuffers() { static std::unordered_map<GLuint, GLuint> v; return v; }
+inline std::unordered_map<GLuint, GLsizei>& vaoStrides() { static std::unordered_map<GLuint, GLsizei> v; return v; }
+inline GLenum textureTarget(GLuint id) { auto& m=textureTargets(); auto i=m.find(id); return i==m.end()?GL_TEXTURE_2D:i->second; }
+}
+
+inline void glCreateVertexArrays(GLsizei n, GLuint* arrays) { glGenVertexArrays(n, arrays); }
+inline void glCreateBuffers(GLsizei n, GLuint* buffers) { glGenBuffers(n, buffers); }
+inline void glNamedBufferData(GLuint buffer, GLsizeiptr size, const void* data, GLenum usage) { glBindBuffer(GL_ARRAY_BUFFER, buffer); glBufferData(GL_ARRAY_BUFFER, size, data, usage); }
+inline void glNamedBufferStorage(GLuint buffer, GLsizeiptr size, const void* data, GLbitfield) { glBindBuffer(GL_UNIFORM_BUFFER, buffer); glBufferData(GL_UNIFORM_BUFFER, size, data, GL_DYNAMIC_DRAW); }
+inline void glNamedBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr size, const void* data) { glBindBuffer(GL_UNIFORM_BUFFER, buffer); glBufferSubData(GL_UNIFORM_BUFFER, offset, size, data); }
+inline void glVertexArrayElementBuffer(GLuint vao, GLuint buffer) { glBindVertexArray(vao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer); }
+inline void glVertexArrayVertexBuffer(GLuint vao, GLuint, GLuint buffer, GLintptr, GLsizei stride) { glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, buffer); AndroidGLCompat::vaoBuffers()[vao]=buffer; AndroidGLCompat::vaoStrides()[vao]=stride; }
+inline void glEnableVertexArrayAttrib(GLuint vao, GLuint index) { glBindVertexArray(vao); glEnableVertexAttribArray(index); }
+inline void glVertexArrayAttribFormat(GLuint vao, GLuint index, GLint size, GLenum type, GLboolean normalized, GLuint relativeoffset) { glBindVertexArray(vao); GLsizei stride=AndroidGLCompat::vaoStrides()[vao]; glVertexAttribPointer(index,size,type,normalized,stride,reinterpret_cast<const void*>(static_cast<uintptr_t>(relativeoffset))); }
+inline void glVertexArrayAttribBinding(GLuint, GLuint, GLuint) {}
+inline void glCreateTextures(GLenum target, GLsizei n, GLuint* textures) { glGenTextures(n,textures); for(GLsizei i=0;i<n;++i) AndroidGLCompat::textureTargets()[textures[i]]=target; }
+inline void glTextureStorage2D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexStorage2D(target,levels,internalformat,width,height); }
+inline void glTextureSubImage2D(GLuint texture, GLint level, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void* pixels) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexSubImage2D(target,level,x,y,width,height,format,type,pixels); }
+inline void glTextureSubImage3D(GLuint texture, GLint level, GLint x, GLint y, GLint z, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void* pixels) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); if(target==GL_TEXTURE_CUBE_MAP && depth==1) glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+z,level,x,y,width,height,format,type,pixels); else glTexSubImage3D(target,level,x,y,z,width,height,depth,format,type,pixels); }
+inline void glTextureParameteri(GLuint texture, GLenum pname, GLint param) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexParameteri(target,pname,param); }
+inline void glTextureParameterf(GLuint texture, GLenum pname, GLfloat param) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glTexParameterf(target,pname,param); }
+inline void glGenerateTextureMipmap(GLuint texture) { GLenum target=AndroidGLCompat::textureTarget(texture); glBindTexture(target,texture); glGenerateMipmap(target); }
+inline void glBindTextureUnit(GLuint unit, GLuint texture) { GLenum target=AndroidGLCompat::textureTarget(texture); glActiveTexture(GL_TEXTURE0+unit); glBindTexture(target,texture); }
+inline void glPolygonMode(GLenum, GLenum) {}
+inline void glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void* indices, GLint) { glDrawElements(mode,count,type,indices); }
+#endif
