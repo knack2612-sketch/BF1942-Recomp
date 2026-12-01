@@ -127,29 +127,6 @@ edit("src/platform/input.cpp", [
      '    _mouse_captured = false;\n#ifdef __ANDROID__\n    _left_touch_id = -1;\n    _right_touch_id = -1;\n#endif'),
 ])
 
-edit("src/game/game.cpp", [
-    ('    g_Renderer->setCamera(&_camera);\n\n    LOG_INFO("Game::init: Game initialized!");',
-     r'''    g_Renderer->setCamera(&_camera);
-
-#ifdef __ANDROID__
-    std::string default_level;
-    for (const auto& level : getLevelsList())
-    {
-        if (default_level.empty())
-            default_level = level;
-        if (level == "Wake" || level == "wake")
-        {
-            default_level = level;
-            break;
-        }
-    }
-    if (!default_level.empty() && !loadLevel(default_level))
-        LOG_WARNING("Game::init: Could not auto-load Android preview level '%s'", default_level.c_str());
-#endif
-
-    LOG_INFO("Game::init: Game initialized!");'''),
-])
-
 edit("src/main.cpp", [
     ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
     ('int main(int argc, char* argv[])\n{',
