@@ -70,7 +70,7 @@ edit("vendor/SOIL2/CMakeLists.txt", [
 
 edit("src/render/renderer.cpp", [
     ('glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);',
-     '#ifndef __ANDROID__\\n    glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);\\n#endif'),
+     '#ifndef __ANDROID__\n    glPolygonMode(GL_FRONT_AND_BACK, _context.wireframe_enabled ? GL_LINE : GL_FILL);\n#endif'),
 ])
 
 edit("src/platform/window.cpp", [
