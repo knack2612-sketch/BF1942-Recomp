@@ -44,6 +44,15 @@ Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textur
 - A debug APK was successfully packaged using the SDL Android Gradle project. The APK is published as the `bf1942-recomp-android-debug` GitHub Actions artifact.
 - This APK is a technical startup build, not a playable release. It does not contain proprietary Battlefield 1942 data.
 - The current upstream engine is still an early renderer/map-loading implementation; gameplay and Android touch controls are not yet implemented.
-- The app requires the original `game_data/bf1942` and the OpenField42 `assets` directory. The Android build now displays a dialog when these folders are missing.
+- The OpenField42 engine `assets` directory is bundled and copied into the app private storage on launch. If original game data is missing, the app opens Android’s folder picker. Select the extracted Battlefield 1942 folder containing `Mods/bf1942` (or select the `bf1942` folder itself); the app copies it to `game_data/bf1942` in private storage. The import needs roughly 1 GB of free space and can take several minutes.
 - Never commit proprietary Battlefield 1942 archives or extracted assets to this public repository.
 
+
+## First-launch game data import
+
+1. Extract the two original archive parts on the Android device with an archive manager.
+2. Launch the debug APK.
+3. When Android's folder picker appears, select the extracted game folder that contains `Mods/bf1942`. Selecting the `bf1942` folder itself is also supported.
+4. Keep the app open while it copies the game data into its private storage.
+
+The APK does not contain Battlefield 1942 proprietary assets. The folder import is intended to keep those assets out of the public GitHub repository and out of the APK itself.
