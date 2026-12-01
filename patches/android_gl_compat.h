@@ -3,6 +3,9 @@
 #include <unordered_map>
 #include <cstddef>
 #include <cstdint>
+#ifndef GL_DYNAMIC_STORAGE_BIT
+#define GL_DYNAMIC_STORAGE_BIT 0
+#endif
 
 namespace AndroidGLCompat {
 inline std::unordered_map<GLuint, GLenum>& textureTargets() { static std::unordered_map<GLuint, GLenum> v; return v; }
