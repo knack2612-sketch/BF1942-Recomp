@@ -80,37 +80,37 @@ edit("src/platform/input.cpp", [
             break;
 #ifdef __ANDROID__
         case SDL_EVENT_FINGER_DOWN:
-            if (event.finger.x < 0.48f && _left_touch_id < 0)
+            if (event.tfinger.x < 0.48f && _left_touch_id < 0)
             {
-                _left_touch_id = event.finger.fingerID;
-                _left_touch_origin = glm::vec2(event.finger.x, event.finger.y);
+                _left_touch_id = event.tfinger.fingerID;
+                _left_touch_origin = glm::vec2(event.tfinger.x, event.tfinger.y);
             }
             else if (_right_touch_id < 0)
             {
-                _right_touch_id = event.finger.fingerID;
+                _right_touch_id = event.tfinger.fingerID;
             }
             break;
         case SDL_EVENT_FINGER_MOTION:
-            if (event.finger.fingerID == _left_touch_id)
+            if (event.tfinger.fingerID == _left_touch_id)
             {
-                const float dx = event.finger.x - _left_touch_origin.x;
-                const float dy = event.finger.y - _left_touch_origin.y;
+                const float dx = event.tfinger.x - _left_touch_origin.x;
+                const float dy = event.tfinger.y - _left_touch_origin.y;
                 constexpr float deadzone = 0.035f;
                 _keys[Key::W] = dy < -deadzone;
                 _keys[Key::S] = dy > deadzone;
                 _keys[Key::A] = dx < -deadzone;
                 _keys[Key::D] = dx > deadzone;
             }
-            else if (event.finger.fingerID == _right_touch_id)
+            else if (event.tfinger.fingerID == _right_touch_id)
             {
                 int width = 1, height = 1;
                 g_Window->getSize(&width, &height);
-                _mouse_pos = glm::vec2(event.finger.x * width, event.finger.y * height);
-                _mouse_delta += glm::vec2(event.finger.dx * width, event.finger.dy * height);
+                _mouse_pos = glm::vec2(event.tfinger.x * width, event.tfinger.y * height);
+                _mouse_delta += glm::vec2(event.tfinger.dx * width, event.tfinger.dy * height);
             }
             break;
         case SDL_EVENT_FINGER_UP:
-            if (event.finger.fingerID == _left_touch_id)
+            if (event.tfinger.fingerID == _left_touch_id)
             {
                 _left_touch_id = -1;
                 _keys[Key::W] = false;
@@ -118,7 +118,7 @@ edit("src/platform/input.cpp", [
                 _keys[Key::S] = false;
                 _keys[Key::D] = false;
             }
-            if (event.finger.fingerID == _right_touch_id)
+            if (event.tfinger.fingerID == _right_touch_id)
                 _right_touch_id = -1;
             break;
 #endif
