@@ -101,7 +101,7 @@ public class BF1942Activity extends SDLActivity {
     @Override
     protected void onResume() {
         recordDiagnostic("LIFECYCLE onResume");
-        File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
+        File marker = new File(getFilesDir(), "game_data/Archives/standardMesh.rfa");
         if (gameDataReady || marker.isFile()) {
             gameDataReady = true;
             resumeSdlOnce();
@@ -240,7 +240,7 @@ public class BF1942Activity extends SDLActivity {
         File base = getFilesDir();
         File staging = new File(base, "bf1942_import_tmp");
         File archiveCopy = new File(staging, "selected_game_archive.bin");
-        File destination = new File(base, "game_data/bf1942");
+        File destination = new File(base, "game_data");
         ProgressDialog progress = new ProgressDialog(this);
         progress.setMessage("Импорт и распаковка Battlefield 1942...");
         progress.setIndeterminate(true);
