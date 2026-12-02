@@ -66,7 +66,10 @@ public class BF1942Activity extends SDLActivity {
     }
 
     private synchronized void recordDiagnostic(String message) {
-        String line = System.currentTimeMillis() + " " + message + "\\n";
+        String line = System.currentTimeMillis() + " pid=" + android.os.Process.myPid()
+                + " activity=" + System.identityHashCode(this)
+                + " thread=" + Thread.currentThread().getName()
+                + " " + message + "\n";
         Log.i(TAG, line.trim());
         try (FileOutputStream output = new FileOutputStream(
                 new File(getFilesDir(), "bf1942-import-diagnostic.txt"), true)) {
@@ -89,7 +92,32 @@ public class BF1942Activity extends SDLActivity {
     }
 
     @Override
+    protected void onStart() {
+        recordDiagnostic("LIFECYCLE onStart");
+        super.onStart();
+    }
+
+    @Override
+    protected void onResume() {
+        recordDiagnostic("LIFECYCLE onResume");
+        super.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        recordDiagnostic("LIFECYCLE onPause");
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        recordDiagnostic("LIFECYCLE onStop");
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
+        recordDiagnostic("LIFECYCLE onDestroy changingConfigurations=" + isChangingConfigurations());
         recordDiagnostic("SESSION_END");
         super.onDestroy();
     }
@@ -123,6 +151,7 @@ public class BF1942Activity extends SDLActivity {
 
     // Called from native startup. ZArchiver can provide a selected game archive.
     public boolean pickAndImportGameData() {
+        recordDiagnostic("PICKER_CALL");
         recordDiagnostic("PICKER_START");
         pickedGameArchive = null;
         pickerFailure = null;
@@ -185,6 +214,7 @@ public class BF1942Activity extends SDLActivity {
 
     private boolean importGameDataFromArchive(Uri archiveUri) {
         recordDiagnostic("IMPORT_START uri=" + archiveUri);
+        recordDiagnostic("IMPORT_THREAD_CHECK mainThread=" + (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()));
         File base = getFilesDir();
         File staging = new File(base, "bf1942_import_tmp");
         File archiveCopy = new File(staging, "selected_game_archive.bin");
@@ -196,7 +226,9 @@ public class BF1942Activity extends SDLActivity {
 
         CountDownLatch shown = new CountDownLatch(1);
         runOnUiThread(() -> {
+            recordDiagnostic("IMPORT_PROGRESS_SHOW_BEGIN");
             progress.show();
+            recordDiagnostic("IMPORT_PROGRESS_SHOW_DONE");
             shown.countDown();
         });
         try {
@@ -214,7 +246,9 @@ public class BF1942Activity extends SDLActivity {
 
             stage = "Копирование выбранного архива";
             recordDiagnostic("IMPORT_STAGE " + stage);
+            recordDiagnostic("IMPORT_COPY_BEGIN");
             copyUriToFile(archiveUri, archiveCopy);
+            recordDiagnostic("IMPORT_COPY_DONE bytes=" + archiveCopy.length());
 
             stage = "Распаковка архива";
             recordDiagnostic("IMPORT_STAGE " + stage + " bytes=" + archiveCopy.length());
