@@ -112,6 +112,7 @@ jobs:
           printf "\nandroid.sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'\n" >> android-package/app/build.gradle
           sed -i '/mavenCentral()/a\        maven { url "https://jitpack.io" }' android-package/build.gradle
           printf "\ndependencies { implementation 'androidx.documentfile:documentfile:1.0.1'; implementation 'com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.03' }\n" >> android-package/app/build.gradle
+          printf "\nconfigurations.configureEach { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }\n" >> android-package/app/build.gradle
           printf "\nandroid.useAndroidX=true\n" >> android-package/gradle.properties
           sed -i 's/0x00020000/0x00030000/' android-package/app/src/main/AndroidManifest.xml
           cd android-package
