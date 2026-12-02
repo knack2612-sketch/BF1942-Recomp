@@ -110,7 +110,9 @@ jobs:
           mkdir -p android-package/app/src/main/jniLibs/arm64-v8a
           cp "$LIBMAIN" android-package/app/src/main/jniLibs/arm64-v8a/libmain.so
           printf "\nandroid.sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'\n" >> android-package/app/build.gradle
-          sed -i '/mavenCentral()/a\        maven { url "https://maven.aliyun.com/repository/central" }\n        maven { url "https://jitpack.io" }' android-package/build.gradle
+          sed -i '/mavenCentral()/a\
+                  maven { url "https://maven.aliyun.com/repository/central" }
+                  maven { url "https://jitpack.io" }' android-package/build.gradle
           printf "\ndependencies { implementation 'androidx.documentfile:documentfile:1.0.1'; implementation 'com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.03' }\n" >> android-package/app/build.gradle
           printf "\nconfigurations.configureEach { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }\n" >> android-package/app/build.gradle
           printf "\nandroid.useAndroidX=true\n" >> android-package/gradle.properties
