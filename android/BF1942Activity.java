@@ -39,6 +39,12 @@ public class BF1942Activity extends SDLActivity {
     protected void onCreate(Bundle savedInstanceState) {
         File diagnosticFile = new File(getFilesDir(), "bf1942-import-diagnostic.txt");
         String previousDiagnostic = readDiagnosticFile(diagnosticFile);
+        // Start a fresh log for this launch only after preserving the previous report.
+        try (FileOutputStream freshLog = new FileOutputStream(diagnosticFile, false)) {
+            freshLog.write(new byte[0]);
+        } catch (IOException error) {
+            Log.e(TAG, "Could not reset diagnostic log", error);
+        }
         Thread.UncaughtExceptionHandler previousHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
             recordDiagnostic("UNCAUGHT " + error.getClass().getName() + ": " + error.getMessage());
@@ -48,8 +54,7 @@ public class BF1942Activity extends SDLActivity {
         // Install assets before SDLActivity starts the native SDL thread.
         copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
         super.onCreate(savedInstanceState);
-        if (previousDiagnostic != null && previousDiagnostic.contains("SESSION_START")
-                && !previousDiagnostic.trim().endsWith("SESSION_END")) {
+        if (previousDiagnostic != null && previousDiagnostic.contains("SESSION_START")) {
             runOnUiThread(() -> new AlertDialog.Builder(this)
                     .setTitle("Диагностика предыдущего вылета")
                     .setMessage(previousDiagnostic.length() > 10000
