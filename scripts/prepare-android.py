@@ -131,7 +131,7 @@ edit("src/main.cpp", [
     ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL.h>\n#endif'),
     ('int main(int argc, char* argv[])\n{',
      'int main(int argc, char* argv[])\n{'),
-    ('    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR})\n    {\n        LOG_ERROR("Program initialization failed! Critical resources are missing!");\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n        return 1;\n    }',
+    ('    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR}))\n    {\n        LOG_ERROR("Program initialization failed! Critical resources are missing!");\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n        return 1;\n    }',
      r'''#ifdef __ANDROID__
     const char* internal_storage = SDL_GetAndroidInternalStoragePath();
     if (internal_storage && *internal_storage)
