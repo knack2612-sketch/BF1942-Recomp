@@ -1,6 +1,7 @@
 package org.libsdl.app;
 
 import android.app.ProgressDialog;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -131,8 +132,51 @@ public class BF1942Activity extends SDLActivity {
             Thread.currentThread().interrupt();
         }
 
+        String stage = "Подготовка временной папки";
         try {
             deleteRecursively(staging);
+            if (!staging.mkdirs() && !staging.isDirectory()) {
+                throw new IOException("Не удалось создать временную папку: " + staging.getAbsolutePath());
+            }
+
+            stage = "Копирование выбранного архива";
+            copyUriToFile(archiveUri, archiveCopy);
+
+            stage = "Распаковка архива";
+            extractArchiveSafely(archiveCopy, staging);
+
+            stage = "Поиск файлов Battlefield 1942";
+            File gameFolder = findGameFolder(staging);
+            if (gameFolder == null) {
+                throw new IOException("Не найден обязательный файл Archives/standardMesh.rfa. "
+                        + "Возможно, выбран не тот архив, архив распаковался не полностью "
+                        + "или внутри него другая структура папок.");
+            }
+
+            stage = "Перенос файлов игры во внутреннюю память приложения";
+            deleteRecursively(destination);
+            File parent = destination.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                throw new IOException("Не удалось создать папку назначения: " + parent.getAbsolutePath());
+            }
+            if (!gameFolder.renameTo(destination)) {
+                copyDirectory(gameFolder, destination);
+            }
+            deleteRecursively(staging);
+
+            boolean valid = findGameFolder(destination) != null;
+            if (!valid) {
+                throw new IOException("Файлы перенесены, но контрольный файл Archives/standardMesh.rfa "
+                        + "не найден в папке назначения: " + destination.getAbsolutePath());
+            }
+            Log.i(TAG, "Game data import completed");
+            return true;
+        } catch (Exception e) {
+            String details = buildImportErrorDetails(stage, e, archiveCopy, staging);
+            Log.e(TAG, "Game archive import failed at stage: " + stage + "\n" + details, e);
+            deleteRecursively(staging);
+            showImportError(details);
+            return false;
             if (!staging.mkdirs() && !staging.isDirectory()) {
                 throw new IOException("Cannot create temporary import directory");
             }
@@ -167,6 +211,64 @@ public class BF1942Activity extends SDLActivity {
                 if (progress.isShowing()) progress.dismiss();
             });
         }
+    }
+
+    private String buildImportErrorDetails(String stage, Exception error, File archiveCopy, File extractedRoot) {
+        StringBuilder report = new StringBuilder();
+        report.append("Этап: ").append(stage).append("\n\n");
+        report.append("Причина ошибки:\n");
+        Throwable cause = error;
+        int depth = 0;
+        while (cause != null && depth < 8) {
+            report.append(depth == 0 ? "" : " -> ");
+            report.append(cause.getClass().getSimpleName());
+            if (cause.getMessage() != null && !cause.getMessage().trim().isEmpty()) {
+                report.append(": ").append(cause.getMessage());
+            }
+            report.append("\n");
+            cause = cause.getCause();
+            depth++;
+        }
+
+        report.append("\nАрхив: ").append(archiveCopy.getAbsolutePath()).append("\n");
+        report.append("Размер скопированного архива: ")
+                .append(archiveCopy.isFile() ? archiveCopy.length() : 0).append(" байт\n");
+        report.append("\nЧто удалось распаковать (первые 35 путей):\n");
+        int[] count = new int[] {0};
+        appendExtractedPaths(extractedRoot, extractedRoot, report, count);
+        if (count[0] == 0) report.append("(Файлы распаковки не обнаружены)\n");
+        report.append("\nПолный стек ошибки записан в Android log.");
+        return report.toString();
+    }
+
+    private void appendExtractedPaths(File root, File current, StringBuilder report, int[] count) {
+        if (count[0] >= 35) return;
+        File[] children = current.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (count[0] >= 35) break;
+            if (child.getName().equals("selected_game_archive.bin")) continue;
+            String relative = child.getAbsolutePath().substring(root.getAbsolutePath().length());
+            report.append(relative).append(child.isDirectory() ? "/" : " (" + child.length() + " байт)").append("\n");
+            count[0]++;
+            if (child.isDirectory()) appendExtractedPaths(root, child, report, count);
+        }
+    }
+
+    private void showImportError(String details) {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+                .setTitle("Не удалось импортировать игру")
+                .setMessage(details)
+                .setPositiveButton("Закрыть", null)
+                .setNeutralButton("Копировать ошибку", (dialog, which) -> {
+                    android.content.ClipboardManager clipboard =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                "Ошибка импорта Battlefield 1942", details));
+                    }
+                })
+                .show());
     }
 
     private void copyUriToFile(Uri uri, File destination) throws IOException {
