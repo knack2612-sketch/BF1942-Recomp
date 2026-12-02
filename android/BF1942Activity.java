@@ -36,9 +36,62 @@ public class BF1942Activity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        File diagnosticFile = new File(getFilesDir(), "bf1942-import-diagnostic.txt");
+        String previousDiagnostic = readDiagnosticFile(diagnosticFile);
+        Thread.UncaughtExceptionHandler previousHandler = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            recordDiagnostic("UNCAUGHT " + error.getClass().getName() + ": " + error.getMessage());
+            if (previousHandler != null) previousHandler.uncaughtException(thread, error);
+        });
+        recordDiagnostic("SESSION_START");
         // Install assets before SDLActivity starts the native SDL thread.
         copyBundledAssets("engine_assets", new File(getFilesDir(), "assets"));
         super.onCreate(savedInstanceState);
+        if (previousDiagnostic != null && previousDiagnostic.contains("SESSION_START")
+                && !previousDiagnostic.trim().endsWith("SESSION_END")) {
+            runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Диагностика предыдущего вылета")
+                    .setMessage(previousDiagnostic.length() > 10000
+                            ? previousDiagnostic.substring(previousDiagnostic.length() - 10000)
+                            : previousDiagnostic)
+                    .setPositiveButton("Копировать отчёт", (dialog, which) -> {
+                        android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText("BF1942 crash log", previousDiagnostic));
+                    })
+                    .setNegativeButton("Закрыть", null)
+                    .show());
+        }
+    }
+
+    private synchronized void recordDiagnostic(String message) {
+        String line = System.currentTimeMillis() + " " + message + "\\n";
+        Log.i(TAG, line.trim());
+        try (FileOutputStream output = new FileOutputStream(
+                new File(getFilesDir(), "bf1942-import-diagnostic.txt"), true)) {
+            output.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException error) {
+            Log.e(TAG, "Could not write diagnostic log", error);
+        }
+    }
+
+    private String readDiagnosticFile(File file) {
+        if (!file.isFile()) return null;
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] data = new byte[(int) Math.min(file.length(), 20000)];
+            int count = input.read(data);
+            return count > 0 ? new String(data, 0, count, java.nio.charset.StandardCharsets.UTF_8) : null;
+        } catch (IOException error) {
+            Log.e(TAG, "Could not read previous diagnostic log", error);
+            return null;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        recordDiagnostic("SESSION_END");
+        super.onDestroy();
     }
 
     private void copyBundledAssets(String assetPath, File destination) {
@@ -70,6 +123,7 @@ public class BF1942Activity extends SDLActivity {
 
     // Called from native startup. ZArchiver can provide a selected game archive.
     public boolean pickAndImportGameData() {
+        recordDiagnostic("PICKER_START");
         pickedGameArchive = null;
         pickerFailure = null;
         pickerLatch = new CountDownLatch(1);
@@ -80,6 +134,7 @@ public class BF1942Activity extends SDLActivity {
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
                 Intent chooser = Intent.createChooser(pick,
                         "Выберите архив Battlefield 1942 через ZArchiver");
+                recordDiagnostic("PICKER_LAUNCH_INTENT");
                 startActivityForResult(chooser, REQUEST_PICK_GAME_ARCHIVE);
             } catch (Exception error) {
                 Log.e(TAG, "Could not open archive picker", error);
@@ -104,6 +159,7 @@ public class BF1942Activity extends SDLActivity {
         }
 
         Uri uri = pickedGameArchive;
+        recordDiagnostic("PICKER_RETURN uri=" + (uri == null ? "null" : uri.toString()));
         if (uri == null) {
             String details = "Этап: Получение выбранного архива\n\n"
                     + (pickerFailure != null ? pickerFailure
@@ -116,6 +172,8 @@ public class BF1942Activity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        recordDiagnostic("ACTIVITY_RESULT request=" + requestCode + " result=" + resultCode
+                + " data=" + (data == null ? "null" : String.valueOf(data.getData())));
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_PICK_GAME_ARCHIVE) {
             if (resultCode == RESULT_OK && data != null) pickedGameArchive = data.getData();
@@ -126,6 +184,7 @@ public class BF1942Activity extends SDLActivity {
     }
 
     private boolean importGameDataFromArchive(Uri archiveUri) {
+        recordDiagnostic("IMPORT_START uri=" + archiveUri);
         File base = getFilesDir();
         File staging = new File(base, "bf1942_import_tmp");
         File archiveCopy = new File(staging, "selected_game_archive.bin");
@@ -154,12 +213,15 @@ public class BF1942Activity extends SDLActivity {
             }
 
             stage = "Копирование выбранного архива";
+            recordDiagnostic("IMPORT_STAGE " + stage);
             copyUriToFile(archiveUri, archiveCopy);
 
             stage = "Распаковка архива";
+            recordDiagnostic("IMPORT_STAGE " + stage + " bytes=" + archiveCopy.length());
             extractArchiveSafely(archiveCopy, staging);
 
             stage = "Поиск файлов Battlefield 1942";
+            recordDiagnostic("IMPORT_STAGE " + stage);
             File gameFolder = findGameFolder(staging);
             if (gameFolder == null) {
                 throw new IOException("Не найден обязательный файл Archives/standardMesh.rfa. "
@@ -168,6 +230,7 @@ public class BF1942Activity extends SDLActivity {
             }
 
             stage = "Перенос файлов игры во внутреннюю память приложения";
+            recordDiagnostic("IMPORT_STAGE " + stage);
             deleteRecursively(destination);
             File parent = destination.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
@@ -183,10 +246,13 @@ public class BF1942Activity extends SDLActivity {
                 throw new IOException("Файлы перенесены, но контрольный файл Archives/standardMesh.rfa "
                         + "не найден в папке назначения: " + destination.getAbsolutePath());
             }
+            recordDiagnostic("IMPORT_SUCCESS");
+            recordDiagnostic("SESSION_END");
             Log.i(TAG, "Game data import completed");
             return true;
         } catch (Exception e) {
             String details = buildImportErrorDetails(stage, e, archiveCopy, staging);
+            recordDiagnostic("IMPORT_EXCEPTION stage=" + stage + " error=" + e);
             Log.e(TAG, "Game archive import failed at stage: " + stage + "\n" + details, e);
             deleteRecursively(staging);
             showImportError(details);
