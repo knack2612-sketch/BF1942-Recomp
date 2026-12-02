@@ -170,7 +170,7 @@ public class BF1942Activity extends SDLActivity {
                 ZipEntry entry;
                 byte[] buffer = new byte[64 * 1024];
                 while ((entry = zip.getNextEntry()) != null) {
-                    String name = entry.getName().replace('\\\\', '/');
+                    String name = entry.getName().replace('\\', '/');
                     if (name.startsWith("/") || name.contains("../")) {
                         throw new IOException("Unsafe ZIP entry: " + name);
                     }
