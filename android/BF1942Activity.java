@@ -275,6 +275,13 @@ public class BF1942Activity extends SDLActivity {
             stage = "Распаковка архива";
             recordDiagnostic("IMPORT_STAGE " + stage + " bytes=" + archiveCopy.length());
             extractArchiveSafely(archiveCopy, staging);
+            // The source archive lives inside staging. Remove it before moving
+            // the extracted game root, which may itself be staging.
+            if (archiveCopy.exists() && !archiveCopy.delete()) {
+                throw new IOException("Не удалось удалить временную копию ZIP-архива: "
+                        + archiveCopy.getAbsolutePath());
+            }
+            recordDiagnostic("IMPORT_ARCHIVE_TEMP_REMOVED");
 
             stage = "Поиск файлов Battlefield 1942";
             recordDiagnostic("IMPORT_STAGE " + stage);
