@@ -194,7 +194,7 @@ public class BF1942Activity extends SDLActivity {
                 .setTitle("Нужен архив Battlefield 1942")
                 .setMessage(message)
                 .setPositiveButton("Выбрать архив", (dialog, which) -> launchGameArchivePicker())
-                .setNegativeButton("Закрыть", null)
+                .setNegativeButton("Позже", (dialog, which) -> pickerLaunched = false)
                 .show());
     }
 
@@ -207,7 +207,8 @@ public class BF1942Activity extends SDLActivity {
 
         Uri archiveUri = resultCode == RESULT_OK && data != null ? data.getData() : null;
         if (archiveUri == null) {
-            pickerLaunched = false;
+            // Keep the startup gate closed until the user explicitly retries.
+            pickerLaunched = true;
             showPickerRetryDialog("Архив не выбран. Выбери ZIP-файл Battlefield 1942, чтобы продолжить.");
             return;
         }
@@ -227,7 +228,8 @@ public class BF1942Activity extends SDLActivity {
                     recordDiagnostic("GAME_DATA_READY starting SDL");
                     resumeSdlOnce();
                 } else {
-                    pickerLaunched = false;
+                    // Do not auto-open a second picker from the next onResume.
+                    pickerLaunched = true;
                     showPickerRetryDialog("Импорт не завершён. Проверь свободное место и попробуй выбрать архив ещё раз.");
                 }
             });
