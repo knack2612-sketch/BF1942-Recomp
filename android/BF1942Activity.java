@@ -150,7 +150,9 @@ public class BF1942Activity extends SDLActivity {
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
                 throw new IOException("Cannot create " + parent);
             }
-            copyDirectory(gameFolder, destination);
+            if (!gameFolder.renameTo(destination)) {
+                copyDirectory(gameFolder, destination);
+            }
             deleteRecursively(staging);
 
             boolean valid = new File(destination, "Archives/standardMesh.rfa").isFile();
