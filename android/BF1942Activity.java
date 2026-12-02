@@ -33,6 +33,7 @@ public class BF1942Activity extends SDLActivity {
     private volatile Uri pickedGameArchive;
     private volatile String pickerFailure;
     private CountDownLatch pickerLatch;
+    private static boolean gameDataPickerAttempted;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -149,8 +150,22 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
-    // Called from native startup. ZArchiver can provide a selected game archive.
+    // Called from native startup. Serialize calls across Activity recreation so a second
+    // SDL native startup cannot launch another picker while the first import is running.
     public boolean pickAndImportGameData() {
+        synchronized (BF1942Activity.class) {
+            if (gameDataPickerAttempted) {
+                File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
+                boolean imported = marker.isFile();
+                recordDiagnostic("PICKER_DUPLICATE_SUPPRESSED imported=" + imported);
+                return imported;
+            }
+            gameDataPickerAttempted = true;
+            return pickAndImportGameDataOnce();
+        }
+    }
+
+    private boolean pickAndImportGameDataOnce() {
         recordDiagnostic("PICKER_CALL");
         recordDiagnostic("PICKER_START");
         pickedGameArchive = null;
