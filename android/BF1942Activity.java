@@ -30,10 +30,9 @@ import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 public class BF1942Activity extends SDLActivity {
     private static final String TAG = "BF1942Activity";
     private static final int REQUEST_PICK_GAME_ARCHIVE = 1942;
-    private volatile Uri pickedGameArchive;
-    private volatile String pickerFailure;
-    private CountDownLatch pickerLatch;
-    private static boolean gameDataPickerAttempted;
+    private static volatile boolean pickerLaunched;
+    private static volatile boolean importInProgress;
+    private static volatile boolean gameDataReady;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,7 +100,19 @@ public class BF1942Activity extends SDLActivity {
     @Override
     protected void onResume() {
         recordDiagnostic("LIFECYCLE onResume");
-        super.onResume();
+        File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
+        if (gameDataReady || marker.isFile()) {
+            gameDataReady = true;
+            super.onResume();
+            return;
+        }
+        // Hold SDL until game data is imported and verified.
+        if (!pickerLaunched && !importInProgress) {
+            launchGameArchivePicker();
+        } else {
+            recordDiagnostic("SDL_START_HELD pickerLaunched=" + pickerLaunched
+                    + " importInProgress=" + importInProgress);
+        }
     }
 
     @Override
@@ -150,68 +161,32 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
-    // Called from native startup. Serialize calls across Activity recreation so a second
-    // SDL native startup cannot launch another picker while the first import is running.
-    public boolean pickAndImportGameData() {
-        synchronized (BF1942Activity.class) {
-            if (gameDataPickerAttempted) {
-                File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
-                boolean imported = marker.isFile();
-                recordDiagnostic("PICKER_DUPLICATE_SUPPRESSED imported=" + imported);
-                return imported;
-            }
-            gameDataPickerAttempted = true;
-            return pickAndImportGameDataOnce();
+    private void launchGameArchivePicker() {
+        pickerLaunched = true;
+        recordDiagnostic("PICKER_CALL build=pre-sdl-import-v1");
+        try {
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+            pick.setType("*/*");
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            Intent chooser = Intent.createChooser(pick,
+                    "Выберите ZIP-архив Battlefield 1942 через ZArchiver");
+            recordDiagnostic("PICKER_LAUNCH_INTENT");
+            startActivityForResult(chooser, REQUEST_PICK_GAME_ARCHIVE);
+        } catch (Exception error) {
+            pickerLaunched = false;
+            Log.e(TAG, "Could not open archive picker", error);
+            showPickerRetryDialog("Не удалось открыть выбор архива: "
+                    + error.getClass().getSimpleName() + ": " + error.getMessage());
         }
     }
 
-    private boolean pickAndImportGameDataOnce() {
-        recordDiagnostic("PICKER_CALL");
-        recordDiagnostic("PICKER_START");
-        pickedGameArchive = null;
-        pickerFailure = null;
-        pickerLatch = new CountDownLatch(1);
-        runOnUiThread(() -> {
-            try {
-                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                pick.setType("*/*");
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                Intent chooser = Intent.createChooser(pick,
-                        "Выберите архив Battlefield 1942 через ZArchiver");
-                recordDiagnostic("PICKER_LAUNCH_INTENT");
-                startActivityForResult(chooser, REQUEST_PICK_GAME_ARCHIVE);
-            } catch (Exception error) {
-                Log.e(TAG, "Could not open archive picker", error);
-                pickerFailure = "Не удалось открыть выбор архива: " + error.getClass().getSimpleName()
-                        + ": " + error.getMessage();
-                CountDownLatch latch = pickerLatch;
-                if (latch != null) latch.countDown();
-            }
-        });
-
-        try {
-            if (!pickerLatch.await(10, TimeUnit.MINUTES)) {
-                String details = "Этап: Выбор архива\n\nПричина: Android не вернул результат выбора файла за 10 минут.";
-                Log.e(TAG, details);
-                showImportError(details);
-                return false;
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            showImportError("Этап: Ожидание выбора архива\n\nПричина: ожидание было прервано: " + e);
-            return false;
-        }
-
-        Uri uri = pickedGameArchive;
-        recordDiagnostic("PICKER_RETURN uri=" + (uri == null ? "null" : uri.toString()));
-        if (uri == null) {
-            String details = "Этап: Получение выбранного архива\n\n"
-                    + (pickerFailure != null ? pickerFailure
-                    : "Android не передал приложению URI файла. Возможно, выбор был отменён или файловый менеджер не предоставил доступ.");
-            showImportError(details);
-            return false;
-        }
-        return importGameDataFromArchive(uri);
+    private void showPickerRetryDialog(String message) {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+                .setTitle("Нужен архив Battlefield 1942")
+                .setMessage(message)
+                .setPositiveButton("Выбрать архив", (dialog, which) -> launchGameArchivePicker())
+                .setNegativeButton("Закрыть", null)
+                .show());
     }
 
     @Override
@@ -219,12 +194,35 @@ public class BF1942Activity extends SDLActivity {
         recordDiagnostic("ACTIVITY_RESULT request=" + requestCode + " result=" + resultCode
                 + " data=" + (data == null ? "null" : String.valueOf(data.getData())));
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_PICK_GAME_ARCHIVE) {
-            if (resultCode == RESULT_OK && data != null) pickedGameArchive = data.getData();
-            else pickedGameArchive = null;
-            CountDownLatch latch = pickerLatch;
-            if (latch != null) latch.countDown();
+        if (requestCode != REQUEST_PICK_GAME_ARCHIVE) return;
+
+        Uri archiveUri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        if (archiveUri == null) {
+            pickerLaunched = false;
+            showPickerRetryDialog("Архив не выбран. Выбери ZIP-файл Battlefield 1942, чтобы продолжить.");
+            return;
         }
+        if (importInProgress) {
+            recordDiagnostic("IMPORT_DUPLICATE_RESULT_IGNORED");
+            return;
+        }
+        importInProgress = true;
+        recordDiagnostic("IMPORT_QUEUED uri=" + archiveUri);
+        new Thread(() -> {
+            boolean imported = importGameDataFromArchive(archiveUri);
+            runOnUiThread(() -> {
+                importInProgress = false;
+                if (imported) {
+                    gameDataReady = true;
+                    pickerLaunched = false;
+                    recordDiagnostic("GAME_DATA_READY starting SDL");
+                    super.onResume();
+                } else {
+                    pickerLaunched = false;
+                    showPickerRetryDialog("Импорт не завершён. Проверь свободное место и попробуй выбрать архив ещё раз.");
+                }
+            });
+        }, "BF1942ArchiveImport").start();
     }
 
     private boolean importGameDataFromArchive(Uri archiveUri) {
