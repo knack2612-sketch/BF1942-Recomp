@@ -514,14 +514,13 @@ public class BF1942Activity extends SDLActivity {
     }
 
     private File findGameFolder(File directory) {
-        // Archives in repacks are not always named with identical letter case.
-        // Search for the marker itself instead of assuming an exact folder spelling.
+        // Android filesystems are case-sensitive; require the exact paths mounted by the engine.
         File[] children = directory.listFiles();
         if (children == null) return null;
 
         File archivesDirectory = null;
         for (File child : children) {
-            if (child.isDirectory() && child.getName().equalsIgnoreCase("Archives")) {
+            if (child.isDirectory() && child.getName().equals("Archives")) {
                 archivesDirectory = child;
                 break;
             }
@@ -541,7 +540,7 @@ public class BF1942Activity extends SDLActivity {
                     boolean found = false;
                     for (File archiveFile : archiveFiles) {
                         if (archiveFile.isFile()
-                                && archiveFile.getName().equalsIgnoreCase(requiredName)) {
+                                && archiveFile.getName().equals(requiredName)) {
                             found = true;
                             break;
                         }
