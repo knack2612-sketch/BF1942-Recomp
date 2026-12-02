@@ -103,7 +103,7 @@ public class BF1942Activity extends SDLActivity {
     protected void onResume() {
         recordDiagnostic("LIFECYCLE onResume");
         activityResumed = true;
-        File marker = new File(getFilesDir(), "game_data/Archives/standardMesh.rfa");
+        File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
         if (gameDataReady || marker.isFile()) {
             gameDataReady = true;
             resumeSdlOnce();
@@ -253,7 +253,7 @@ public class BF1942Activity extends SDLActivity {
         File base = getFilesDir();
         File staging = new File(base, "bf1942_import_tmp");
         File archiveCopy = new File(staging, "selected_game_archive.bin");
-        File destination = new File(base, "game_data");
+        File destination = new File(base, "game_data/bf1942");
         ProgressDialog[] progressHolder = new ProgressDialog[1];
         CountDownLatch shown = new CountDownLatch(1);
         runOnUiThread(() -> {
