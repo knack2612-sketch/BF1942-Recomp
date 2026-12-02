@@ -301,7 +301,7 @@ public class BF1942Activity extends SDLActivity {
             recordDiagnostic("IMPORT_STAGE " + stage);
             File gameFolder = findGameFolder(staging);
             if (gameFolder == null) {
-                throw new IOException("Не найден обязательный файл Archives/standardMesh.rfa. "
+                throw new IOException("Не найдены все обязательные архивы OpenField42, включая Archives/standardMesh.rfa "
                         + "Возможно, выбран не тот архив, архив распаковался не полностью "
                         + "или внутри него другая структура папок.");
             }
@@ -528,15 +528,36 @@ public class BF1942Activity extends SDLActivity {
             }
         }
         if (archivesDirectory != null) {
+            String[] requiredArchives = {
+                    "standardMesh.rfa",
+                    "StandardMesh_001.rfa",
+                    "treeMesh.rfa",
+                    "texture.rfa",
+                    "texture_001.rfa"
+            };
             File[] archiveFiles = archivesDirectory.listFiles();
-            if (archiveFiles != null) {
-                for (File archiveFile : archiveFiles) {
-                    if (archiveFile.isFile()
-                            && archiveFile.getName().equalsIgnoreCase("standardMesh.rfa")) {
-                        return directory;
+            boolean complete = archiveFiles != null;
+            if (complete) {
+                for (String requiredName : requiredArchives) {
+                    boolean found = false;
+                    for (File archiveFile : archiveFiles) {
+                        if (archiveFile.isFile()
+                                && archiveFile.getName().equalsIgnoreCase(requiredName)) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        complete = false;
+                        break;
                     }
                 }
             }
+            // OpenField42 currently boots Market_Garden by default and mounts
+            // this level archive from the same Archives tree.
+            File defaultLevel = new File(archivesDirectory,
+                    "bf1942/levels/Market_Garden.rfa");
+            if (complete && defaultLevel.isFile()) return directory;
         }
 
         for (File child : children) {
