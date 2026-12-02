@@ -324,7 +324,6 @@ public class BF1942Activity extends SDLActivity {
                         + "не найден в папке назначения: " + destination.getAbsolutePath());
             }
             recordDiagnostic("IMPORT_SUCCESS");
-            recordDiagnostic("SESSION_END");
             Log.i(TAG, "Game data import completed");
             return true;
         } catch (Exception e) {
