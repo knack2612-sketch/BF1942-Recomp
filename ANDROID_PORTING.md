@@ -5,10 +5,10 @@ This repository adapts the open-source OpenField42 engine for Android. It is not
 ## Current Android startup design
 
 - The Android app installs the engine's bundled `assets` into its private files directory.
-- Before SDL resumes and starts native `main()`, the Android Activity checks for `game_data/Archives/standardMesh.rfa`.
+- Before SDL resumes and starts native `main()`, the Android Activity checks for `game_data/bf1942/Archives/standardMesh.rfa`.
 - If the game data is missing, Android opens a file chooser for the user's original game archive.
 - The archive is copied to private temporary storage, safely extracted, and searched for the directory containing `Archives/standardMesh.rfa`.
-- The extracted game directory is promoted to the engine's expected `game_data` directory. The temporary ZIP is removed.
+- The extracted game directory is promoted to the engine's expected `game_data/bf1942` directory. The temporary ZIP is removed.
 - Only after the marker file is verified does the Activity resume SDL and start the native engine.
 - If import fails or the picker is cancelled, SDL remains stopped and the user can retry.
 
@@ -37,7 +37,7 @@ A real-device test is required to confirm:
 
 Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textures, sounds, or other proprietary game data to this public repository. The app expects a legally obtained original game archive selected locally by the user.
 
-The archive must contain the game data tree with `Archives/standardMesh.rfa`. The importer searches recursively for that marker and places the containing directory at `game_data`.
+The archive must contain the game data tree with `Archives/standardMesh.rfa`. The importer searches recursively for that marker and places the containing directory at `game_data/bf1942`.
 
 ## Android rendering and input adaptations
 
