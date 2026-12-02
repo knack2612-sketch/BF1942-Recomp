@@ -254,14 +254,15 @@ public class BF1942Activity extends SDLActivity {
         File staging = new File(base, "bf1942_import_tmp");
         File archiveCopy = new File(staging, "selected_game_archive.bin");
         File destination = new File(base, "game_data");
-        ProgressDialog progress = new ProgressDialog(this);
-        progress.setMessage("Импорт и распаковка Battlefield 1942...");
-        progress.setIndeterminate(true);
-        progress.setCancelable(false);
-
+        ProgressDialog[] progressHolder = new ProgressDialog[1];
         CountDownLatch shown = new CountDownLatch(1);
         runOnUiThread(() -> {
             recordDiagnostic("IMPORT_PROGRESS_SHOW_BEGIN");
+            ProgressDialog progress = new ProgressDialog(this);
+            progress.setMessage("Импорт и распаковка Battlefield 1942...");
+            progress.setIndeterminate(true);
+            progress.setCancelable(false);
+            progressHolder[0] = progress;
             progress.show();
             recordDiagnostic("IMPORT_PROGRESS_SHOW_DONE");
             shown.countDown();
@@ -335,7 +336,8 @@ public class BF1942Activity extends SDLActivity {
             return false;
         } finally {
             runOnUiThread(() -> {
-                if (progress.isShowing()) progress.dismiss();
+                ProgressDialog progress = progressHolder[0];
+                if (progress != null && progress.isShowing()) progress.dismiss();
             });
         }
     }
