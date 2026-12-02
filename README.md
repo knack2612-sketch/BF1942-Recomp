@@ -5,7 +5,7 @@ This repository tracks an experimental Android adaptation of [OpenField42](https
 ## Current status
 
 - Android native build and debug APK packaging are automated with GitHub Actions.
-- First-launch archive import is being moved ahead of SDL startup so Android can finish importing game data before the native engine starts.
+- First-launch archive import is gated ahead of SDL startup; the native engine starts only after the selected archive is extracted and the required game files are verified.
 - Build success is not proof that the app runs on a physical phone.
 - This is not yet a complete or verified playable Battlefield 1942 release.
 
