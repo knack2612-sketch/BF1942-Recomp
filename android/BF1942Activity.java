@@ -223,7 +223,7 @@ public class BF1942Activity extends SDLActivity {
                 File output = new File(root, relative);
                 String canonical = output.getCanonicalPath();
                 if (!canonical.startsWith(rootPath)) throw new IOException("Unsafe archive path: " + relative);
-                boolean directory = Boolean.TRUE.equals(archive.getBooleanProperty(index, PropID.IS_FOLDER));
+                boolean directory = Boolean.TRUE.equals(archive.getProperty(index, PropID.IS_FOLDER));
                 if (directory) {
                     if (!output.mkdirs() && !output.isDirectory()) throw new IOException("Cannot create " + output);
                     return null;
