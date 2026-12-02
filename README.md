@@ -13,7 +13,7 @@ This repository tracks an experimental Android adaptation of [OpenField42](https
 
 The original Battlefield 1942 game data is proprietary. Do not commit original game archives, `.rfa` files, textures, sounds, maps, or executables to this repository.
 
-The Android app expects a legally obtained original game archive containing `Archives/standardMesh.rfa`. On first launch, the app asks the user to select the archive, extracts the directory containing that marker into its private `game_data` directory, then starts SDL.
+The Android app expects a legally obtained original game archive containing `Archives/standardMesh.rfa`. On first launch, the app asks the user to select the archive, extracts the directory containing that marker into its private `game_data/bf1942` directory, then starts SDL.
 
 ## Known limitations
 
