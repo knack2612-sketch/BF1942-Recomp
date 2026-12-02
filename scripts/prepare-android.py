@@ -181,8 +181,9 @@ int main(int argc, char* argv[])
 
     if (!fs::exists(GAME_DATA_DIR) && !importGameDataAndroid())
     {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp",
-            "Game data was not imported. Select the extracted Battlefield 1942 folder containing Mods/bf1942 and try again.", nullptr);
+        // The Android activity displays the detailed import diagnostic itself.
+        // Avoid replacing it with a generic SDL message box.
+        LOG_ERROR("Android game-data import failed; see the detailed Android diagnostic dialog.");
         return 1;
     }
 #endif
