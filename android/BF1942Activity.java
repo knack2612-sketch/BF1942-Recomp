@@ -6,20 +6,30 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
-import java.io.BufferedInputStream;
+import java.io.FileInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.io.RandomAccessFile;
+
+import net.sf.sevenzipjbinding.ExtractAskMode;
+import net.sf.sevenzipjbinding.ExtractOperationResult;
+import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+import net.sf.sevenzipjbinding.IArchiveOpenCallback;
+import net.sf.sevenzipjbinding.IInArchive;
+import net.sf.sevenzipjbinding.ISequentialOutStream;
+import net.sf.sevenzipjbinding.PropID;
+import net.sf.sevenzipjbinding.SevenZip;
+import net.sf.sevenzipjbinding.SevenZipException;
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 
 public class BF1942Activity extends SDLActivity {
     private static final String TAG = "BF1942Activity";
-    private static final int REQUEST_PICK_GAME_ZIP = 1942;
-    private volatile Uri pickedGameZip;
+    private static final int REQUEST_PICK_GAME_ARCHIVE = 1942;
+    private volatile Uri pickedGameArchive;
     private CountDownLatch pickerLatch;
 
     @Override
@@ -56,36 +66,28 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
-    // Called from native startup. ZArchiver can provide a selected ZIP through ACTION_GET_CONTENT.
+    // Called from native startup. ZArchiver can provide a selected game archive.
     public boolean pickAndImportGameData() {
-        pickedGameZip = null;
+        pickedGameArchive = null;
         pickerLatch = new CountDownLatch(1);
         runOnUiThread(() -> {
             try {
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                pick.setType("application/zip");
+                pick.setType("*/*");
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                Intent chooser = Intent.createChooser(pick, "Выберите ZIP с файлами Battlefield 1942 (через ZArchiver)");
-                startActivityForResult(chooser, REQUEST_PICK_GAME_ZIP);
-            } catch (Exception firstError) {
-                Log.w(TAG, "ZIP MIME picker failed; trying generic file picker", firstError);
-                try {
-                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                    pick.setType("*/*");
-                    pick.addCategory(Intent.CATEGORY_OPENABLE);
-                    startActivityForResult(Intent.createChooser(pick, "Выберите ZIP через ZArchiver"),
-                            REQUEST_PICK_GAME_ZIP);
-                } catch (Exception secondError) {
-                    Log.e(TAG, "No app can handle file selection", secondError);
-                    CountDownLatch latch = pickerLatch;
-                    if (latch != null) latch.countDown();
-                }
+                Intent chooser = Intent.createChooser(pick,
+                        "Выберите архив Battlefield 1942 через ZArchiver");
+                startActivityForResult(chooser, REQUEST_PICK_GAME_ARCHIVE);
+            } catch (Exception error) {
+                Log.e(TAG, "Could not open archive picker", error);
+                CountDownLatch latch = pickerLatch;
+                if (latch != null) latch.countDown();
             }
         });
 
         try {
-            if (!pickerLatch.await(5, TimeUnit.MINUTES)) {
-                Log.e(TAG, "Timed out waiting for ZIP selection");
+            if (!pickerLatch.await(10, TimeUnit.MINUTES)) {
+                Log.e(TAG, "Timed out waiting for game archive selection");
                 return false;
             }
         } catch (InterruptedException e) {
@@ -93,27 +95,28 @@ public class BF1942Activity extends SDLActivity {
             return false;
         }
 
-        Uri uri = pickedGameZip;
-        return uri != null && importGameDataFromZip(uri);
+        Uri uri = pickedGameArchive;
+        return uri != null && importGameDataFromArchive(uri);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_PICK_GAME_ZIP) {
-            if (resultCode == RESULT_OK && data != null) pickedGameZip = data.getData();
-            else pickedGameZip = null;
+        if (requestCode == REQUEST_PICK_GAME_ARCHIVE) {
+            if (resultCode == RESULT_OK && data != null) pickedGameArchive = data.getData();
+            else pickedGameArchive = null;
             CountDownLatch latch = pickerLatch;
             if (latch != null) latch.countDown();
         }
     }
 
-    private boolean importGameDataFromZip(Uri zipUri) {
+    private boolean importGameDataFromArchive(Uri archiveUri) {
         File base = getFilesDir();
         File staging = new File(base, "bf1942_import_tmp");
+        File archiveCopy = new File(staging, "selected_game_archive.bin");
         File destination = new File(base, "game_data/bf1942");
         ProgressDialog progress = new ProgressDialog(this);
-        progress.setMessage("Распаковка файлов Battlefield 1942...");
+        progress.setMessage("Импорт и распаковка Battlefield 1942...");
         progress.setIndeterminate(true);
         progress.setCancelable(false);
 
@@ -133,11 +136,13 @@ public class BF1942Activity extends SDLActivity {
             if (!staging.mkdirs() && !staging.isDirectory()) {
                 throw new IOException("Cannot create temporary import directory");
             }
-            extractZipSafely(zipUri, staging);
+
+            copyUriToFile(archiveUri, archiveCopy);
+            extractArchiveSafely(archiveCopy, staging);
 
             File gameFolder = findGameFolder(staging);
             if (gameFolder == null) {
-                throw new IOException("ZIP does not contain Archives/standardMesh.rfa");
+                throw new IOException("Archive does not contain Archives/standardMesh.rfa");
             }
 
             deleteRecursively(destination);
@@ -152,7 +157,7 @@ public class BF1942Activity extends SDLActivity {
             Log.i(TAG, "Game data import " + (valid ? "completed" : "failed"));
             return valid;
         } catch (Exception e) {
-            Log.e(TAG, "Game data ZIP import failed", e);
+            Log.e(TAG, "Game archive import failed", e);
             deleteRecursively(staging);
             return false;
         } finally {
@@ -162,34 +167,104 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
-    private void extractZipSafely(Uri zipUri, File root) throws IOException {
-        String rootPath = root.getCanonicalPath() + File.separator;
-        try (InputStream raw = getContentResolver().openInputStream(zipUri)) {
-            if (raw == null) throw new IOException("Cannot open selected ZIP");
-            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw))) {
-                ZipEntry entry;
-                byte[] buffer = new byte[64 * 1024];
-                while ((entry = zip.getNextEntry()) != null) {
-                    String name = entry.getName().replace('\\', '/');
-                    if (name.startsWith("/") || name.contains("../")) {
-                        throw new IOException("Unsafe ZIP entry: " + name);
+    private void copyUriToFile(Uri uri, File destination) throws IOException {
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            if (input == null) throw new IOException("Cannot open selected archive");
+            byte[] buffer = new byte[128 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        }
+    }
+
+    private void extractArchiveSafely(File archiveFile, File root) throws Exception {
+        RandomAccessFile randomAccessFile = new RandomAccessFile(archiveFile, "r");
+        RandomAccessFileInStream inStream = new RandomAccessFileInStream(randomAccessFile);
+        IInArchive archive = null;
+        try {
+            archive = SevenZip.openInArchive(null, inStream, new IArchiveOpenCallback() {
+                @Override public void setTotal(Long files, Long bytes) { }
+                @Override public void setCompleted(Long files, Long bytes) { }
+            });
+            if (archive == null) throw new IOException("Unsupported or damaged archive");
+            archive.extract(null, false, new SafeArchiveExtractCallback(archive, root));
+        } finally {
+            if (archive != null) archive.close();
+            inStream.close();
+            randomAccessFile.close();
+        }
+    }
+
+    private final class SafeArchiveExtractCallback implements IArchiveExtractCallback {
+        private final IInArchive archive;
+        private final File root;
+        private final String rootPath;
+        private FileOutputStream currentOutput;
+
+        SafeArchiveExtractCallback(IInArchive archive, File root) throws IOException {
+            this.archive = archive;
+            this.root = root;
+            this.rootPath = root.getCanonicalPath() + File.separator;
+        }
+
+        @Override
+        public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+            closeCurrentOutput();
+            if (mode != ExtractAskMode.EXTRACT) return null;
+            try {
+                String relative = archive.getStringProperty(index, PropID.PATH);
+                if (relative == null || relative.trim().isEmpty()) return null;
+                relative = relative.replace('\\', '/');
+                if (relative.startsWith("/") || relative.matches("^[A-Za-z]:.*")) {
+                    throw new IOException("Unsafe archive path: " + relative);
+                }
+                File output = new File(root, relative);
+                String canonical = output.getCanonicalPath();
+                if (!canonical.startsWith(rootPath)) throw new IOException("Unsafe archive path: " + relative);
+                boolean directory = Boolean.TRUE.equals(archive.getBooleanProperty(index, PropID.IS_FOLDER));
+                if (directory) {
+                    if (!output.mkdirs() && !output.isDirectory()) throw new IOException("Cannot create " + output);
+                    return null;
+                }
+                File parent = output.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    throw new IOException("Cannot create " + parent);
+                }
+                currentOutput = new FileOutputStream(output);
+                return data -> {
+                    try {
+                        currentOutput.write(data);
+                        return data.length;
+                    } catch (IOException e) {
+                        throw new SevenZipException(e.toString());
                     }
-                    File out = new File(root, name);
-                    String outPath = out.getCanonicalPath();
-                    if (!outPath.startsWith(rootPath)) throw new IOException("Unsafe ZIP entry: " + name);
-                    if (entry.isDirectory()) {
-                        if (!out.mkdirs() && !out.isDirectory()) throw new IOException("Cannot create " + out);
-                    } else {
-                        File parent = out.getParentFile();
-                        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                            throw new IOException("Cannot create " + parent);
-                        }
-                        try (FileOutputStream stream = new FileOutputStream(out)) {
-                            int count;
-                            while ((count = zip.read(buffer)) != -1) stream.write(buffer, 0, count);
-                        }
-                    }
-                    zip.closeEntry();
+                };
+            } catch (Exception e) {
+                throw new SevenZipException(e.toString());
+            }
+        }
+
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+
+        @Override
+        public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+            closeCurrentOutput();
+            if (result != ExtractOperationResult.OK) {
+                throw new SevenZipException("Archive extraction failed: " + result);
+            }
+        }
+
+        @Override public void setTotal(long total) { }
+        @Override public void setCompleted(long complete) { }
+
+        private void closeCurrentOutput() throws SevenZipException {
+            if (currentOutput != null) {
+                try {
+                    currentOutput.close();
+                } catch (IOException e) {
+                    throw new SevenZipException(e.toString());
+                } finally {
+                    currentOutput = null;
                 }
             }
         }
@@ -218,7 +293,7 @@ public class BF1942Activity extends SDLActivity {
             File target = new File(destination, child.getName());
             if (child.isDirectory()) copyDirectory(child, target);
             else {
-                try (InputStream input = new java.io.FileInputStream(child);
+                try (InputStream input = new FileInputStream(child);
                      FileOutputStream output = new FileOutputStream(target)) {
                     byte[] buffer = new byte[64 * 1024];
                     int count;
