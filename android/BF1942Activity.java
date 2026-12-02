@@ -33,6 +33,7 @@ public class BF1942Activity extends SDLActivity {
     private static volatile boolean pickerLaunched;
     private static volatile boolean importInProgress;
     private static volatile boolean gameDataReady;
+    private boolean sdlResumeCalled;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -103,7 +104,7 @@ public class BF1942Activity extends SDLActivity {
         File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
         if (gameDataReady || marker.isFile()) {
             gameDataReady = true;
-            super.onResume();
+            resumeSdlOnce();
             return;
         }
         // Hold SDL until game data is imported and verified.
@@ -115,10 +116,18 @@ public class BF1942Activity extends SDLActivity {
         }
     }
 
+    private void resumeSdlOnce() {
+        if (!sdlResumeCalled) {
+            sdlResumeCalled = true;
+            super.onResume();
+        }
+    }
+
     @Override
     protected void onPause() {
         recordDiagnostic("LIFECYCLE onPause");
         super.onPause();
+        sdlResumeCalled = false;
     }
 
     @Override
@@ -216,7 +225,7 @@ public class BF1942Activity extends SDLActivity {
                     gameDataReady = true;
                     pickerLaunched = false;
                     recordDiagnostic("GAME_DATA_READY starting SDL");
-                    super.onResume();
+                    resumeSdlOnce();
                 } else {
                     pickerLaunched = false;
                     showPickerRetryDialog("Импорт не завершён. Проверь свободное место и попробуй выбрать архив ещё раз.");
