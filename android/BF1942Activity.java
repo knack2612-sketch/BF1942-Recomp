@@ -273,15 +273,34 @@ public class BF1942Activity extends SDLActivity {
     }
 
     private File findGameFolder(File directory) {
-        File marker = new File(directory, "Archives/standardMesh.rfa");
-        if (marker.isFile()) return directory;
+        // Archives in repacks are not always named with identical letter case.
+        // Search for the marker itself instead of assuming an exact folder spelling.
         File[] children = directory.listFiles();
-        if (children != null) {
-            for (File child : children) {
-                if (child.isDirectory()) {
-                    File found = findGameFolder(child);
-                    if (found != null) return found;
+        if (children == null) return null;
+
+        File archivesDirectory = null;
+        for (File child : children) {
+            if (child.isDirectory() && child.getName().equalsIgnoreCase("Archives")) {
+                archivesDirectory = child;
+                break;
+            }
+        }
+        if (archivesDirectory != null) {
+            File[] archiveFiles = archivesDirectory.listFiles();
+            if (archiveFiles != null) {
+                for (File archiveFile : archiveFiles) {
+                    if (archiveFile.isFile()
+                            && archiveFile.getName().equalsIgnoreCase("standardMesh.rfa")) {
+                        return directory;
+                    }
                 }
+            }
+        }
+
+        for (File child : children) {
+            if (child.isDirectory()) {
+                File found = findGameFolder(child);
+                if (found != null) return found;
             }
         }
         return null;
