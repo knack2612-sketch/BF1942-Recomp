@@ -34,6 +34,7 @@ public class BF1942Activity extends SDLActivity {
     private static volatile boolean importInProgress;
     private static volatile boolean gameDataReady;
     private boolean sdlResumeCalled;
+    private boolean activityResumed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,6 +102,7 @@ public class BF1942Activity extends SDLActivity {
     @Override
     protected void onResume() {
         recordDiagnostic("LIFECYCLE onResume");
+        activityResumed = true;
         File marker = new File(getFilesDir(), "game_data/Archives/standardMesh.rfa");
         if (gameDataReady || marker.isFile()) {
             gameDataReady = true;
@@ -126,6 +128,7 @@ public class BF1942Activity extends SDLActivity {
     @Override
     protected void onPause() {
         recordDiagnostic("LIFECYCLE onPause");
+        activityResumed = false;
         super.onPause();
         sdlResumeCalled = false;
     }
@@ -228,8 +231,13 @@ public class BF1942Activity extends SDLActivity {
                 if (imported) {
                     gameDataReady = true;
                     pickerLaunched = false;
-                    recordDiagnostic("GAME_DATA_READY starting SDL");
-                    resumeSdlOnce();
+                    recordDiagnostic("GAME_DATA_READY import finished");
+                    if (activityResumed) {
+                        recordDiagnostic("GAME_DATA_READY starting SDL");
+                        resumeSdlOnce();
+                    } else {
+                        recordDiagnostic("GAME_DATA_READY waiting for Android onResume");
+                    }
                 } else {
                     // Do not auto-open a second picker from the next onResume.
                     pickerLaunched = true;
