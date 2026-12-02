@@ -104,7 +104,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/android/BF1942Activity.java" android-package/app/src/main/java/org/libsdl/app/BF1942Activity.java
           mkdir -p android-package/app/src/main/assets/engine_assets
           cp -a upstream/assets/. android-package/app/src/main/assets/engine_assets/
-          sed -i 's/android:name="SDLActivity"/android:name="BF1942Activity"/' android-package/app/src/main/AndroidManifest.xml
+          sed -i 's/android:name="SDLActivity"/android:name="BF1942Activity" android:screenOrientation="landscape"/' android-package/app/src/main/AndroidManifest.xml
           LIBMAIN="$(find build-android -type f -name 'libmain.so' -print -quit)"
           test -n "$LIBMAIN"
           mkdir -p android-package/app/src/main/jniLibs/arm64-v8a
