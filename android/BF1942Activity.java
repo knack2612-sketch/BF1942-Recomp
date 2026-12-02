@@ -32,7 +32,6 @@ public class BF1942Activity extends SDLActivity {
     private static final int REQUEST_PICK_GAME_ARCHIVE = 1942;
     private static volatile boolean pickerLaunched;
     private static volatile boolean importInProgress;
-    private static volatile boolean gameDataReady;
     private boolean sdlResumeCalled;
     private boolean activityResumed;
 
@@ -103,9 +102,8 @@ public class BF1942Activity extends SDLActivity {
     protected void onResume() {
         recordDiagnostic("LIFECYCLE onResume");
         activityResumed = true;
-        File marker = new File(getFilesDir(), "game_data/bf1942/Archives/standardMesh.rfa");
-        if (gameDataReady || marker.isFile()) {
-            gameDataReady = true;
+        File gameDataRoot = new File(getFilesDir(), "game_data/bf1942");
+        if (findGameFolder(gameDataRoot) != null) {
             resumeSdlOnce();
             return;
         }
@@ -229,7 +227,6 @@ public class BF1942Activity extends SDLActivity {
             runOnUiThread(() -> {
                 importInProgress = false;
                 if (imported) {
-                    gameDataReady = true;
                     pickerLaunched = false;
                     recordDiagnostic("GAME_DATA_READY import finished");
                     if (activityResumed) {
