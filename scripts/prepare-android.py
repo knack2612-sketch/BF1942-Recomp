@@ -128,45 +128,10 @@ edit("src/platform/input.cpp", [
 ])
 
 edit("src/main.cpp", [
-    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>\n#ifdef __ANDROID__\n#include <SDL3/SDL_main.h>\n#include <SDL3/SDL.h>\n#include <jni.h>\n#include <atomic>\n#include <mutex>\n#endif'),
+    ('#include <SDL3/SDL_timer.h>', '#include <SDL3/SDL_timer.h>'),
     ('int main(int argc, char* argv[])\n{',
-     r'''#ifdef __ANDROID__
-bool importGameDataAndroid()
-{
-    JNIEnv* env = reinterpret_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = reinterpret_cast<jobject>(SDL_GetAndroidActivity());
-    if (!env || !activity)
-    {
-        LOG_ERROR("Could not access Android activity for game data picker");
-        return false;
-    }
-
-    jclass activity_class = env->GetObjectClass(activity);
-    jmethodID pick_method = env->GetMethodID(activity_class, "pickAndImportGameData", "()Z");
-    if (!pick_method)
-    {
-        LOG_ERROR("Android folder picker method was not found");
-        env->DeleteLocalRef(activity_class);
-        env->DeleteLocalRef(activity);
-        return false;
-    }
-
-    jboolean imported = env->CallBooleanMethod(activity, pick_method);
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionDescribe();
-        env->ExceptionClear();
-        imported = JNI_FALSE;
-    }
-    env->DeleteLocalRef(activity_class);
-    env->DeleteLocalRef(activity);
-    return imported == JNI_TRUE;
-}
-#endif
-
-int main(int argc, char* argv[])
-{'''),
-    ('    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR}))\n    {\n        LOG_ERROR("Program initialization failed! Critical resources are missing!");\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n        return 1;\n    }',
+     'int main(int argc, char* argv[])\n{'),
+    ('    if (!checkRequiredDirs({GAME_DATA_DIR, ASSETS_DIR})\n    {\n        LOG_ERROR("Program initialization failed! Critical resources are missing!");\n        std::cout << "Press ENTER to exit...\\n";\n        std::cin.get();\n        return 1;\n    }',
      r'''#ifdef __ANDROID__
     const char* internal_storage = SDL_GetAndroidInternalStoragePath();
     if (internal_storage && *internal_storage)
@@ -176,14 +141,6 @@ int main(int argc, char* argv[])
     {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "BF1942 Recomp",
             "The bundled engine assets could not be installed. Please reinstall the app.", nullptr);
-        return 1;
-    }
-
-    if (!fs::exists(GAME_DATA_DIR) && !importGameDataAndroid())
-    {
-        // The Android activity displays the detailed import diagnostic itself.
-        // Avoid replacing it with a generic SDL message box.
-        LOG_ERROR("Android game-data import failed; see the detailed Android diagnostic dialog.");
         return 1;
     }
 #endif
