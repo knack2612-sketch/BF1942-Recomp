@@ -177,35 +177,6 @@ public class BF1942Activity extends SDLActivity {
             deleteRecursively(staging);
             showImportError(details);
             return false;
-            if (!staging.mkdirs() && !staging.isDirectory()) {
-                throw new IOException("Cannot create temporary import directory");
-            }
-
-            copyUriToFile(archiveUri, archiveCopy);
-            extractArchiveSafely(archiveCopy, staging);
-
-            File gameFolder = findGameFolder(staging);
-            if (gameFolder == null) {
-                throw new IOException("Archive does not contain Archives/standardMesh.rfa");
-            }
-
-            deleteRecursively(destination);
-            File parent = destination.getParentFile();
-            if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                throw new IOException("Cannot create " + parent);
-            }
-            if (!gameFolder.renameTo(destination)) {
-                copyDirectory(gameFolder, destination);
-            }
-            deleteRecursively(staging);
-
-            boolean valid = new File(destination, "Archives/standardMesh.rfa").isFile();
-            Log.i(TAG, "Game data import " + (valid ? "completed" : "failed"));
-            return valid;
-        } catch (Exception e) {
-            Log.e(TAG, "Game archive import failed", e);
-            deleteRecursively(staging);
-            return false;
         } finally {
             runOnUiThread(() -> {
                 if (progress.isShowing()) progress.dismiss();
