@@ -1,23 +1,23 @@
 # BF1942 Recomp — Android port
 
-This repository tracks the work to adapt [OpenField42](https://github.com/c0d3m4nc3r/OpenField42), an open-source reimplementation of the Battlefield 1942 engine, for Android.
+This repository tracks an experimental Android adaptation of [OpenField42](https://github.com/c0d3m4nc3r/OpenField42), an open-source reimplementation of parts of the Battlefield 1942 engine.
 
 ## Current status
 
-- Repository initialized.
-- Android build and runtime adaptation are in progress.
-- No APK is available yet.
+- Android native build and debug APK packaging are automated with GitHub Actions.
+- First-launch archive import is being moved ahead of SDL startup so Android can finish importing game data before the native engine starts.
+- Build success is not proof that the app runs on a physical phone.
+- This is not yet a complete or verified playable Battlefield 1942 release.
 
 ## Game data
 
-The original Battlefield 1942 game data is proprietary. Do not commit the original game archives, `.rfa` files, textures, sounds, maps, or executables to this repository. A local copy of the legally obtained `Mods/bf1942` directory will be required for runtime testing.
+The original Battlefield 1942 game data is proprietary. Do not commit original game archives, `.rfa` files, textures, sounds, maps, or executables to this repository.
 
-## Planned milestones
+The Android app expects a legally obtained original game archive containing `Archives/standardMesh.rfa`. On first launch, the app asks the user to select the archive, extracts the directory containing that marker into its private `game_data` directory, then starts SDL.
 
-1. Build the engine for Android with SDL3 and the Android NDK.
-2. Launch an APK and verify OpenGL ES rendering.
-3. Load a map from the user's local game data.
-4. Add touch controls and then continue toward gameplay support.
+## Known limitations
+
+OpenField42 is an early engine reimplementation/map renderer. Full combat gameplay, weapons, bots, vehicles, multiplayer/networking, and a finished touch interface are not implemented. Real-device testing is still required for archive import, map loading, rendering, performance, and touch input.
 
 ## Upstream
 
