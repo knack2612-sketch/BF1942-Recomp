@@ -31,6 +31,7 @@ public class BF1942Activity extends SDLActivity {
     private static final String TAG = "BF1942Activity";
     private static final int REQUEST_PICK_GAME_ARCHIVE = 1942;
     private volatile Uri pickedGameArchive;
+    private volatile String pickerFailure;
     private CountDownLatch pickerLatch;
 
     @Override
@@ -70,6 +71,7 @@ public class BF1942Activity extends SDLActivity {
     // Called from native startup. ZArchiver can provide a selected game archive.
     public boolean pickAndImportGameData() {
         pickedGameArchive = null;
+        pickerFailure = null;
         pickerLatch = new CountDownLatch(1);
         runOnUiThread(() -> {
             try {
@@ -81,6 +83,8 @@ public class BF1942Activity extends SDLActivity {
                 startActivityForResult(chooser, REQUEST_PICK_GAME_ARCHIVE);
             } catch (Exception error) {
                 Log.e(TAG, "Could not open archive picker", error);
+                pickerFailure = "Не удалось открыть выбор архива: " + error.getClass().getSimpleName()
+                        + ": " + error.getMessage();
                 CountDownLatch latch = pickerLatch;
                 if (latch != null) latch.countDown();
             }
@@ -88,16 +92,26 @@ public class BF1942Activity extends SDLActivity {
 
         try {
             if (!pickerLatch.await(10, TimeUnit.MINUTES)) {
-                Log.e(TAG, "Timed out waiting for game archive selection");
+                String details = "Этап: Выбор архива\n\nПричина: Android не вернул результат выбора файла за 10 минут.";
+                Log.e(TAG, details);
+                showImportError(details);
                 return false;
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            showImportError("Этап: Ожидание выбора архива\n\nПричина: ожидание было прервано: " + e);
             return false;
         }
 
         Uri uri = pickedGameArchive;
-        return uri != null && importGameDataFromArchive(uri);
+        if (uri == null) {
+            String details = "Этап: Получение выбранного архива\n\n"
+                    + (pickerFailure != null ? pickerFailure
+                    : "Android не передал приложению URI файла. Возможно, выбор был отменён или файловый менеджер не предоставил доступ.");
+            showImportError(details);
+            return false;
+        }
+        return importGameDataFromArchive(uri);
     }
 
     @Override
@@ -227,19 +241,30 @@ public class BF1942Activity extends SDLActivity {
     }
 
     private void showImportError(String details) {
-        runOnUiThread(() -> new AlertDialog.Builder(this)
-                .setTitle("Не удалось импортировать игру")
-                .setMessage(details)
-                .setPositiveButton("Закрыть", null)
-                .setNeutralButton("Копировать ошибку", (dialog, which) -> {
-                    android.content.ClipboardManager clipboard =
-                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
-                                "Ошибка импорта Battlefield 1942", details));
-                    }
-                })
-                .show());
+        CountDownLatch dismissed = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle("Не удалось импортировать игру")
+                    .setMessage(details)
+                    .setPositiveButton("Закрыть", null)
+                    .setNeutralButton("Копировать ошибку", (dialogInterface, which) -> {
+                        android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                    "Ошибка импорта Battlefield 1942", details));
+                        }
+                    })
+                    .create();
+            dialog.setOnDismissListener(dialogInterface -> dismissed.countDown());
+            dialog.show();
+        });
+        // Wait so the native startup code cannot replace this with a generic error dialog.
+        try {
+            dismissed.await(10, TimeUnit.MINUTES);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void copyUriToFile(Uri uri, File destination) throws IOException {
