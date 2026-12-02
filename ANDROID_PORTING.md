@@ -37,7 +37,7 @@ A real-device test is required to confirm:
 
 Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textures, sounds, or other proprietary game data to this public repository. The app expects a legally obtained original game archive selected locally by the user.
 
-The archive must contain the game data tree with `Archives/standardMesh.rfa`. The importer searches recursively for that marker and places the containing directory at `game_data/bf1942`.
+The archive must contain the `bf1942` game data tree with the exact engine paths and filenames: `Archives/standardMesh.rfa`, `Archives/StandardMesh_001.rfa`, `Archives/treeMesh.rfa`, `Archives/texture.rfa`, `Archives/texture_001.rfa`, and `Archives/bf1942/levels/Market_Garden.rfa`. The importer searches recursively for a complete tree and places the containing directory at `game_data/bf1942`.
 
 ## Android rendering and input adaptations
 
