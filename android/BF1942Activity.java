@@ -194,7 +194,10 @@ public class BF1942Activity extends SDLActivity {
                 .setTitle("Нужен архив Battlefield 1942")
                 .setMessage(message)
                 .setPositiveButton("Выбрать архив", (dialog, which) -> launchGameArchivePicker())
-                .setNegativeButton("Позже", (dialog, which) -> pickerLaunched = false)
+                .setNegativeButton("Выйти", (dialog, which) -> {
+                    pickerLaunched = false;
+                    finish();
+                })
                 .show());
     }
 
