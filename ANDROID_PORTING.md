@@ -1,65 +1,51 @@
-# Android porting notes
+# Android porting status
 
-This document records the source-level adaptation of OpenField42 for Android. It is a technical checklist, not a claim that an APK is already working.
+This repository adapts the open-source OpenField42 engine for Android. It is not a complete Battlefield 1942 port yet.
 
-## Upstream baseline
+## Current Android startup design
 
-- Upstream: https://github.com/c0d3m4nc3r/OpenField42
-- Language: C++20
-- Build: CMake 3.27+
-- Window/input: SDL3
-- Rendering: OpenGL / OpenGL ES through GLAD
-- Required runtime data: `game_data/bf1942` and the engine's assets directory
+- The Android app installs the engine's bundled `assets` into its private files directory.
+- Before SDL resumes and starts native `main()`, the Android Activity checks for `game_data/Archives/standardMesh.rfa`.
+- If the game data is missing, Android opens a file chooser for the user's original game archive.
+- The archive is copied to private temporary storage, safely extracted, and searched for the directory containing `Archives/standardMesh.rfa`.
+- The extracted game directory is promoted to the engine's expected `game_data` directory. The temporary ZIP is removed.
+- Only after the marker file is verified does the Activity resume SDL and start the native engine.
+- If import fails or the picker is cancelled, SDL remains stopped and the user can retry.
 
-## Android changes prepared in this repository
+This removes the old blocking JNI call from native `main()`, which could race with Android Activity pause/recreation while the file picker was open.
 
-The diagnostic workflow generates GLAD2's GLES 3.0 loader directly into the cloned upstream tree at `vendor/glad`, then applies the Android integration script. GLAD2's generated GLES files are `include/glad/gles2.h` and `src/gles2.c`.
+## Engine and build
 
-The workflow intentionally does not enable GLAD's separate internal loader: SDL provides `SDL_GL_GetProcAddress`, which is passed directly to `gladLoadGLES2`. This avoids pulling in GLAD's separate EGL loader/header dependency.
+- Upstream engine: https://github.com/c0d3m4nc3r/OpenField42
+- Language: C++20; SDL3; CMake; OpenGL ES 3.0 via GLAD2
+- Android ABI currently built: `arm64-v8a`
+- The GitHub Actions workflow builds a debug APK and uploads it as an artifact when all build/package steps succeed.
+- A successful CI build verifies compilation and packaging only. It does not verify runtime behavior on a physical phone.
 
-The Android integration script currently:
-- switches the engine target from an executable to a shared library named `main` when `ANDROID` is true;
-- compiles the generated GLES loader instead of desktop GLAD;
-- selects an OpenGL ES 3.0 SDL context and loads GLES entry points;
-- selects the GLES header in the engine precompiled header;
-- sets Dear ImGui's OpenGL ES 3 backend define.
+## Important limitations
 
-The shader adaptation replaces `glProgramUniform*` with the GLES-compatible bind-and-`glUniform*` pattern. The SOIL2 adaptation selects its GLES dependency path.
+OpenField42 is an early reimplementation/renderer, not the original Battlefield 1942 game. The current Android work does not yet provide a complete match experience. Player combat, weapons, bots, vehicles, multiplayer/networking, and a polished touch interface are not implemented. The touch input adaptation is only a preliminary free-camera mapping and still needs device testing.
 
-## Important remaining work
+A real-device test is required to confirm:
+1. archive selection and extraction on Android;
+2. correct game data discovery and map loading;
+3. OpenGL ES rendering on the target phone;
+4. touch controls and lifecycle behavior;
+5. memory/storage requirements for the selected archive.
 
-This is still a native CMake compatibility probe, not an APK release pipeline. SDL3's Android Gradle project/template has not yet been added, Android lifecycle and asset-storage handling are not finished, and touch controls are not implemented. Further desktop-only OpenGL calls, shader GLSL syntax, ImGui backend assumptions, and third-party dependency issues may still stop compilation.
+## User game data
 
-The first useful success criterion is a reproducible Android native build. After that we must add SDL3's Android packaging template, resolve game data from app-accessible storage, build an APK, and test it on a device before claiming that it launches or renders a map.
+Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textures, sounds, or other proprietary game data to this public repository. The app expects a legally obtained original game archive selected locally by the user.
 
-SDL3's official Android guide describes the required Android project/template and shared-library integration: https://wiki.libsdl.org/SDL3/README-android.
+The archive must contain the game data tree with `Archives/standardMesh.rfa`. The importer searches recursively for that marker and places the containing directory at `game_data`.
 
-## Asset handling
+## Android rendering and input adaptations
 
-Do not commit Battlefield 1942 executables, archives, `.rfa` files, maps, textures, sounds, or other proprietary game data to this public repository. Runtime testing must use a separate local copy of the user's legally obtained `Mods/bf1942` directory.
+The preparation script:
+- builds OpenField42 as `libmain.so` on Android;
+- uses generated GLES 3.0 GLAD files;
+- selects an OpenGL ES context;
+- applies Android-specific GLES compatibility changes;
+- maps left-side touch dragging to WASD free-camera movement and right-side dragging to camera look.
 
-## Verified build milestone (2026-12-02)
-
-- The OpenField42 native engine successfully compiles for Android `arm64-v8a` with the Android NDK and OpenGL ES compatibility layer.
-- A debug APK was successfully packaged using the SDL Android Gradle project. The APK is published as the `bf1942-recomp-android-debug` GitHub Actions artifact.
-- This APK is a technical startup build, not a playable release. It does not contain proprietary Battlefield 1942 data.
-- The current upstream engine is still an early renderer/map-loading implementation; gameplay and Android touch controls are not yet implemented.
-- The OpenField42 engine `assets` directory is bundled and copied into the app private storage on launch. If original game data is missing, the app opens Android’s folder picker. Select the extracted Battlefield 1942 folder containing `Mods/bf1942` (or select the `bf1942` folder itself); the app copies it to `game_data/bf1942` in private storage. The import needs roughly 1 GB of free space and can take several minutes.
-- Never commit proprietary Battlefield 1942 archives or extracted assets to this public repository.
-
-
-## First-launch game data import
-
-1. Extract the two original archive parts on the Android device with an archive manager.
-2. Launch the debug APK.
-3. When Android's folder picker appears, select the extracted game folder that contains `Mods/bf1942`. Selecting the `bf1942` folder itself is also supported.
-4. Keep the app open while it copies the game data into its private storage.
-
-The APK does not contain Battlefield 1942 proprietary assets. The folder import is intended to keep those assets out of the public GitHub repository and out of the APK itself.
-
-## Android preview controls
-
-- The Android input layer maps a drag on the left half of the screen to the WASD free-camera movement keys.
-- A drag on the right half of the screen changes camera direction.
-- The upstream engine currently starts with its default `Market_Garden` map. This is a map-viewer milestone, not a complete Battlefield 1942 match: player movement, weapons, bots, vehicles, networking, and full touch UI are not implemented.
-- The touch mapping has passed Android compilation and APK packaging, but still needs a real-device runtime test.
+These changes are not evidence of a fully playable game. Do not treat an APK artifact as a verified release until it has passed real-device testing.
